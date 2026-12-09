@@ -9,8 +9,8 @@ JSON: scene → `pages[12]` → `encoders[16]` → `turn_actions[2]` (Dest 1, De
 | `turn_actions[].type` | 0 Off, 1 CC Rel1, 2 CC Rel2, 3 CC Abs, 4 CC14, 5 PC, 6 PB, 7 AT, 8 Note, 9 NRPN, 10 Snapshot, 11 Script | 0/3 verified in the app, 1–10 community docs, 11 used with `scriptId` in script scenes |
 | `push_action.type` | 0 Off, 1 Note, 2 CC, 3 PC, 4 Set to Default, 5 AT, 6 Navigation, 7 Record, 8 Play/Pause Rec, 12 Script | 0/2/6 verified, 1–8 community docs, 12 used with `scriptId` in script scenes |
 | `push_action.mode` | 0 Press only, 1 Press + Release, 2 Toggle | 0 and 2 verified, 1 assumed |
-| `nr1` | CC number / note / PC number; LSB for NRPN | community docs |
-| `nr2` | MSB for NRPN, LSB for CC14, target page (0-based) for Page; unused for CC, PC, PB and AT (the OXI App leaves old values there, the editor hides the field and keeps the value) | target page verified on the device, rest community docs and own scenes |
+| `nr1` | CC number / note / PC number; LSB for NRPN, LSB CC for CC14 | CC14 verified on the device, rest community docs |
+| `nr2` | MSB for NRPN, MSB CC for CC14, target page (0-based) for Page; unused for CC, PC, PB and AT (the OXI App leaves old values there, the editor hides the field and keeps the value) | target page and CC14 verified on the device, rest community docs and own scenes |
 | `lower` / `upper` | Min/Max (turn), press/release value (push), navigation options (Page) | |
 | `defaultValue` | Default (anchor) value, turn actions only | |
 | `channel` (action) | 0 = page channel, 1–16 = MIDI channel | verified |

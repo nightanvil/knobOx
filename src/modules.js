@@ -62,7 +62,9 @@
       ],
       defaults: enc => {
         const d1 = (enc.turn_actions || [])[0] || {};
-        const cc = d1.nr1 >= 0 && d1.nr1 <= 126 ? d1.nr1 : 1;
+        // CC14 (type 4) keeps its MSB CC in nr2, all other CC types use nr1.
+        const d1cc = d1.type === 4 ? d1.nr2 : d1.nr1;
+        const cc = d1cc >= 0 && d1cc <= 126 ? d1cc : 1;
         return { ch: 0, ccA: cc, ccB: cc + 1, valA: 0, valB: 0, labelA: label(enc.abbr, 4), labelB: '' };
       },
       ids: 2,
