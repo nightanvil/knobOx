@@ -125,6 +125,20 @@
   }
 
   /*
+   * Field holding the (main) CC number of an action. CC14 (turn type 4) stores the LSB CC in nr1 and the
+   * MSB CC in nr2, the same order as NRPN; the MSB counts as its CC number. All other CC types use nr1.
+   */
+  function isCC14(role, a) {
+    return role !== 'push' && !!a && a.type === 4;
+  }
+  function ccKey(role, a) {
+    return isCC14(role, a) ? 'nr2' : 'nr1';
+  }
+  function ccOf(role, a) {
+    return a ? a[ccKey(role, a)] : undefined;
+  }
+
+  /*
    * Channel handling.
    * page.channel is stored as the MIDI channel 1..16 (verified: file 1 = app "1", file 12 = app "12").
    * action.channel: 0 = "Page" (verified), 1..16 = explicit MIDI channel.
@@ -161,7 +175,7 @@
     if (role !== 'push') {
       let n1 = 'nr1', n2 = 'nr2', range = [0, 127];
       if ([1, 2, 3].includes(t)) n1 = 'CC #';
-      if (t === 4) { n1 = 'MSB (CC)'; n2 = 'LSB (CC)'; }
+      if (t === 4) { n1 = 'LSB (CC)'; n2 = 'MSB (CC)'; }
       if (t === 9) { n1 = 'LSB'; n2 = 'MSB'; range = [0, 16383]; }
       if (t === 6) range = [-8192, 8191];
       f.push({ key: 'nr1', label: n1, kind: 'num', min: 0, max: 127 });
@@ -224,7 +238,7 @@
       return lbl + ch;
     }
     if ([1, 2, 3].includes(a.type)) return (a.type === 3 ? 'CC ' : lbl + ' ') + a.nr1 + ch;
-    if (a.type === 4) return 'CC14 ' + a.nr1 + '/' + a.nr2 + ch;
+    if (a.type === 4) return 'CC14 ' + a.nr2 + '/' + a.nr1 + ch;
     if (a.type === 9) return 'NRPN ' + a.nr2 + '/' + a.nr1 + ch;
     return lbl + ch;
   }
@@ -249,8 +263,9 @@
           const a = getAction(enc, role);
           if (!isCC(role, a)) return;
           const ch = effectiveChannel(page, a, settings);
-          add(ch, a.nr1, { p, e, role, part: role !== 'push' && a.type === 4 ? 'MSB' : '' });
-          if (role !== 'push' && a.type === 4 && opts.lsb) add(ch, a.nr2, { p, e, role, part: 'LSB' });
+          const cc14 = isCC14(role, a);
+          add(ch, ccOf(role, a), { p, e, role, part: cc14 ? 'MSB' : '' });
+          if (cc14 && opts.lsb) add(ch, a.nr1, { p, e, role, part: 'LSB' });
         });
       });
     });
@@ -336,10 +351,10 @@
         if (role === 'push' && !a.lower && !a.upper) a.lower = 127;
       }
       a.channel = newChannel;
-      a.nr1 = cc;
+      a[ccKey(role, a)] = cc;
       const r = pages[t.p] || (pages[t.p] = [cc, cc]);
       r[0] = Math.min(r[0], cc); r[1] = Math.max(r[1], cc);
-      if (role !== 'push' && a.type === 4 && cc < 96) a.nr2 = cc + 32;
+      if (isCC14(role, a) && cc < 96) a.nr1 = cc + 32;
       if (used) used.add(ch + ':' + cc);
       assigned++;
       last = cc;
@@ -501,7 +516,7 @@
   const api = {
     TURN_TYPES, PUSH_TYPES, PUSH_MODES, ROLES, ROLE_LABEL,
     ACTION_OUTPUTS, PAGE_OUTPUTS, ACCEL_MODES, DISPLAYS, PALETTE, WHITE,
-    noteName, getAction, typeTable, typeLabel, isCC,
+    noteName, getAction, typeTable, typeLabel, isCC, isCC14, ccKey, ccOf,
     pageChannel, setPageChannel, effectiveChannel,
     actionFields, actionSummary, collectCCUses, distinctOwners, rangesText,
     orderIndices, distributeCC, colorCss, deepClone, iconGet, iconSet, validateScene,

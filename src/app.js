@@ -1243,7 +1243,7 @@
       else if (f.kind === 'num') {
         ctl = numEl(a[f.key], set, { min: f.min, max: f.max, class: 'w-num' });
         if (f.note) ctl = el('span', { class: 'inl' }, ctl, el('span', { class: 'muted' }, M.noteName(a[f.key])));
-        if (f.key === 'nr1' && /CC/.test(f.label)) ctl = el('span', { class: 'inl' }, ctl, ccStatus(role, a, page));
+        if (f.key === M.ccKey(role, a) && /CC/.test(f.label)) ctl = el('span', { class: 'inl' }, ctl, ccStatus(role, a, page));
       } else ctl = textEl(a[f.key], set);
       return row(f.label + (f.raw ? ' *' : ''), ctl, f.hint || (f.raw ? 'Raw value, meaning not fully known' : null));
     });
@@ -1252,7 +1252,7 @@
   function ccStatus(role, a, page) {
     if (!M.isCC(role, a)) return null;
     const ch = M.effectiveChannel(page, a, S.settings);
-    const list = M.collectCCUses(S.scene, S.settings).get(ch + ':' + a.nr1) || [];
+    const list = M.collectCCUses(S.scene, S.settings).get(ch + ':' + M.ccOf(role, a)) || [];
     const n = M.distinctOwners(list);
     return el('span', { class: 'badge' + (n > 1 ? ' warn' : ''), title: list.map(u => usageText(u)).join('\n') },
       'Ch' + ch + (n > 1 ? ' · used ' + n + '×' : ' · unique'));
@@ -1524,7 +1524,7 @@
         let num;
         if (o.source === 'offset') {
           if (!M.isCC('d1', d1)) { skipped++; continue; }
-          num = d1.nr1 + o.offset;
+          num = M.ccOf('d1', d1) + o.offset;
         } else {
           if (o.skipUsed) {
             const ch = usage.chanOf(t);
@@ -1610,7 +1610,7 @@
         if (o.perPage && S.bulk.scope === 'pages' && t.p !== page) n = o.start;
         page = t.p;
         const enc = S.scene.pages[t.p].encoders[t.e];
-        let s = o.pattern.replace(/\{n\}/g, n).replace(/\{cc\}/g, enc.turn_actions[0].nr1)
+        let s = o.pattern.replace(/\{n\}/g, n).replace(/\{cc\}/g, M.ccOf('d1', enc.turn_actions[0]))
           .replace(/\{e\}/g, t.e + 1).replace(/\{p\}/g, t.p + 1);
         if (s.length > 4) { cut++; s = s.slice(0, 4); }
         if (o.target !== 'abbr') enc.name = s;
