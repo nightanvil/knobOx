@@ -5,6 +5,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.3.3] - 2026-12-09
+
+### Added
+
+- `test/device/cc14.oxie16`: test scene that shows which CC the E16 sends as MSB and LSB for CC14.
+
+### Fixed
+
+- CC14: `nr1` is the LSB CC and `nr2` the MSB CC, the same order as NRPN, verified on the device (#2). The E16 sends the MSB first, then the LSB. The editor fields, the grid line (`CC14 MSB/LSB`), the CC overview, Distribute CCs, the push option "Dest 1 CC + offset" and the `{cc}` name placeholder follow this order. Check existing CC14 encoders: scenes made with earlier versions may have MSB and LSB swapped.
+
 ### Documentation
 
 - Library: the hint below the lists has short sections for how it works, Linux, iPad and iPhone (MIDIWeb Browser app) and Android. Help and README name the browsers for phones and tablets.
@@ -188,7 +198,8 @@ First public release.
 - USB-MIDI protocol description in `docs/PROTOCOL.md`, browser test page with capture fixtures.
 - GitHub link in the app header.
 
-[Unreleased]: https://github.com/nightanvil/knobOx/compare/v1.3.2...HEAD
+[Unreleased]: https://github.com/nightanvil/knobOx/compare/v1.3.3...HEAD
+[1.3.3]: https://github.com/nightanvil/knobOx/compare/v1.3.2...v1.3.3
 [1.3.2]: https://github.com/nightanvil/knobOx/compare/v1.3.1...v1.3.2
 [1.3.1]: https://github.com/nightanvil/knobOx/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/nightanvil/knobOx/compare/v1.2.0...v1.3.0
