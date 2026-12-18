@@ -752,11 +752,31 @@
     if (!(await confirmDiscard())) return;
     return deviceOp('Reading slot ' + slot, async (midi, report) => {
       const scene = await readSlot(slot, report);
+      const found = scene.scriptMissing ? await scriptFromFolder(scene) : null;
+      const missing = !!scene.scriptMissing && !found;
       S.page = 0;
       loadText(JSON.stringify(scene), L().fileNameFor(scene.title), null, false, null,
         { kind: 'device', slot, scriptMissing: !!scene.scriptMissing });
-      toast(scene.scriptMissing ? scriptMissingText(scene) : 'Loaded "' + scene.title + '" from E16 slot ' + slot, scene.scriptMissing);
+      toast(missing ? scriptMissingText(scene)
+        : 'Loaded "' + scene.title + '" from E16 slot ' + slot + (found ? ', script from Scripts/' + found : ''), missing);
     });
+  }
+  /*
+   * The E16 cannot send a script back. If the scene folder has a "Scripts" folder (the OXI App's layout),
+   * the script file with the scene's script name is loaded into the scene instead.
+   * Returns the file name, or null. The file may differ from what is on the device.
+   */
+  async function scriptFromFolder(scene) {
+    if (!S.lib.dir || !scene.code || !scene.code.scriptName) return null;
+    let f = null;
+    try { f = await L().findScript(S.lib.dir, scene.code.scriptName); } catch (e) { return null; }
+    if (!f) return null;
+    const code = LUA().strip(f.text);
+    if (!code || LUA().utf8Length(code) > LUA().LIMIT) return null;
+    scene.code.code = code;
+    scene.code.fullScript = f.text;
+    if (window.E16Diag) window.E16Diag.log('app', 'Script "' + scene.code.scriptName + '" loaded from Scripts/' + f.name);
+    return f.name;
   }
   function scriptMissingText(scene) {
     return '"' + scene.title + '" uses the script "' + scene.code.scriptName + '", which cannot be read from the E16 yet. ' +
@@ -799,9 +819,10 @@
       toast(scene.scriptMissing ? scriptMissingText(scene) : 'Downloaded slot ' + slot + ' as ' + name, scene.scriptMissing);
       return true;
     }
-    const res = await saveToFolder(scene, name, scene.scriptMissing, 'slot ' + slot);
+    const found = scene.scriptMissing ? await scriptFromFolder(scene) : null;
+    const res = await saveToFolder(scene, name, !!scene.scriptMissing && !found, 'slot ' + slot);
     if (!res) return false;
-    toast('Saved slot ' + slot + ' as ' + name + res.note, res.warn);
+    toast('Saved slot ' + slot + ' as ' + name + res.note + (found ? ' (script from Scripts/' + found + ')' : ''), res.warn);
     await refreshFolder();
     return true;
   }

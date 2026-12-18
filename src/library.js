@@ -121,6 +121,31 @@
     return out.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
   }
 
+  /*
+   * The script file for a script name in the "Scripts" folder next to "Scenes" (the OXI App's layout),
+   * or null. Matches <name>.e16script, .e16script.txt or .lua, case-insensitively; a longer file name
+   * also matches when the name stored on the E16 is its first 18 characters (the header field is cut there).
+   */
+  async function findScript(dir, scriptName) {
+    const want = String(scriptName || '').toLowerCase();
+    if (!want) return null;
+    let d;
+    try { d = await dir.getDirectoryHandle('Scripts'); } catch (e) { return null; }
+    let best = null;
+    for await (const [name, h] of d.entries()) {
+      if (h.kind !== 'file') continue;
+      const m = /^(.*?)(\.e16script(\.txt)?|\.lua)$/i.exec(name);
+      if (!m) continue;
+      const base = m[1].toLowerCase();
+      const exact = base === want;
+      if (exact || (want.length >= 18 && base.startsWith(want))) {
+        best = { name, handle: h, exact };
+        if (exact) break;
+      }
+    }
+    return best ? { name: best.name, text: await (await best.handle.getFile()).text() } : null;
+  }
+
   /* File name for a scene title, keeping it safe on all platforms. */
   function fileNameFor(title) {
     const base = String(title || 'scene').replace(/[\\/:*?"<>|]+/g, '_').trim() || 'scene';
@@ -149,5 +174,5 @@
     return { browser: 'this browser', steps: null };
   }
 
-  root.E16Library = { supported, pickFolder, storedFolder, forget, list, read, write, exists, save, remove, readFileAt, writeFileAt, removeFileAt, listJsonAt, fileNameFor, enableHint };
+  root.E16Library = { supported, pickFolder, storedFolder, forget, list, read, write, exists, save, remove, readFileAt, writeFileAt, removeFileAt, listJsonAt, findScript, fileNameFor, enableHint };
 })(window);
