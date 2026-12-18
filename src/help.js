@@ -33,7 +33,7 @@
 <table>
   <tr><td>Library</td><td>Back to the scene list (computer and E16).</td></tr>
   <tr><td>Open</td><td>Open a <code>.oxie16</code> file from anywhere. You can also drop a file onto the window.</td></tr>
-  <tr><td>Save to computer</td><td><kbd>Ctrl</kbd>+<kbd>S</kbd>. Writes back to the file the scene came from, or into the scene folder. Without a folder it downloads the file.</td></tr>
+  <tr><td>Save to computer</td><td><kbd>Ctrl</kbd>+<kbd>S</kbd>. Writes back to the file the scene came from, or into the scene folder. Without a folder it downloads the file. If you renamed the scene, it offers to rename its file in the scene folder too (<code>&lt;new name&gt;.oxie16</code>); choosing "Keep" is remembered until the name changes again.</td></tr>
   <tr><td>Save as …</td><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd>. Saves under a new file name.</td></tr>
   <tr><td>Save to E16 …</td><td>Sends the scene to a slot you choose. A scene read from the E16 starts on its own slot.</td></tr>
   <tr><td>Close</td><td>Closes the scene and goes back to the Library.</td></tr>
