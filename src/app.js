@@ -401,15 +401,22 @@
     if (!S.scene) return;
     const text = JSON.stringify(S.scene);
     if (S.fileHandle) {
-      // The scene was renamed: offer to rename its file in the scene folder too (asked once per name).
+      // The scene was renamed since it was opened or last saved: offer to rename its file in the scene
+      // folder too (asked once per name). Files whose name never matched the title (clones, "Save as",
+      // OXI App files) are left alone as long as the title stays the same.
+      const title = String(S.scene.title || '').trim();
+      const renamed = !!title && S.original && S.original.title !== S.scene.title;
       const wanted = L().fileNameFor(S.scene.title);
       const kept = S.keepName && S.keepName.file === S.fileName && S.keepName.title === S.scene.title;
       let decided = false;
-      if (wanted.toLowerCase() !== S.fileName.toLowerCase() && !kept && await inSceneFolder()) {
+      if (renamed && wanted.toLowerCase() !== S.fileName.toLowerCase() && !kept && await inSceneFolder()) {
+        // Renaming onto another existing file would replace it: then "Keep" is the default.
+        const taken = await L().exists(S.lib.dir, wanted);
         const choice = await askChoice('The scene is now called "' + S.scene.title + '", its file is still ' + S.fileName + '.\n\n'
-          + 'Rename the file to ' + wanted + '?', [
-          { label: 'Keep ' + S.fileName, value: 'keep' },
-          { label: 'Rename to ' + wanted, value: 'rename', primary: true }]);
+          + 'Rename the file to ' + wanted + '?'
+          + (taken ? '\n\n' + wanted + ' already exists in the folder and would be replaced.' : ''), [
+          { label: 'Keep ' + S.fileName, value: 'keep', primary: taken },
+          { label: 'Rename to ' + wanted, value: 'rename', primary: !taken }]);
         if (!choice) return;
         if (choice === 'rename') return renameAndSave(wanted);
         S.keepName = { file: S.fileName, title: S.scene.title };
@@ -445,7 +452,7 @@
   }
   /* Save the open scene as `name` in the scene folder and delete its old file. */
   async function renameAndSave(name) {
-    const oldName = S.fileName;
+    const oldName = S.fileName, oldHandle = S.fileHandle;
     let res;
     try { res = await saveToFolder(S.scene, name, !!(S.source && S.source.scriptMissing), 'the scene in the editor'); }
     catch (e) { toast('Could not write ' + name + ': ' + e.message + (onLinux() ? ' ' + FOLDER_FLATPAK : ''), true); return; }
@@ -454,8 +461,14 @@
     S.source = Object.assign({}, S.source, { savedTo: name });
     markSaved();
     let note = '';
-    try { await L().remove(S.lib.dir, oldName); }
-    catch (e) { note = '. The old file ' + oldName + ' could not be deleted: ' + e.message; }
+    // Some file systems treat names as equal that differ here (case, Unicode normalization):
+    // then the new name is the old file, which must not be deleted.
+    let same = false;
+    try { same = typeof res.handle.isSameEntry === 'function' && await res.handle.isSameEntry(oldHandle); } catch (e) { same = false; }
+    if (!same) {
+      try { await L().remove(S.lib.dir, oldName); }
+      catch (e) { note = '. The old file ' + oldName + ' could not be deleted: ' + e.message; }
+    }
     toast('Renamed ' + oldName + ' to ' + name + res.note + note, !!(res.warn || note));
     refreshFolder();
   }
