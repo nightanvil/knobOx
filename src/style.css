@@ -148,6 +148,11 @@ input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--accent); }
 .librow:hover { background: var(--panel2); }
 .librow.current { background: var(--accent); color: var(--accent-ink); }
 .librow.current .libslot, .librow.current .muted { color: color-mix(in srgb, var(--accent-ink) 78%, transparent); }
+.libgroup { display: flex; gap: 6px; align-items: baseline; padding: 10px 8px 4px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.libgroup:first-child { padding-top: 4px; }
+.libgroup .muted { font-weight: 400; }
+.libscript { background: var(--line); }
+.libname .warn { color: var(--warn); }
 .libslot { width: 20px; text-align: right; color: var(--muted); font-size: 12px; }
 .libcolor { width: 4px; height: 22px; border-radius: 2px; flex: none; }
 .libname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

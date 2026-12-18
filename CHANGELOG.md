@@ -11,6 +11,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Scene tab, Script: load a Lua script (`.e16script`, `.lua`) from a file into the scene, view its source and the part sent to the E16, and remove it. A script file dropped onto the editor is loaded into the open scene. For the upload, comments (including the `--@assign` directives) and indentation are removed (`src/lua.js`); the result compiles to the same Lua code. The scene file keeps the full source in `code.fullScript`, the upload text in `code.code`, as the OXI App does. Scripts over 8000 bytes (the limit in the E16 manual) are refused.
 - A scene read from the E16 whose script cannot be read back can be sent again after its script is loaded from a file, or after the script is removed.
 - Reading a scene from the E16 (open or save to the folder) loads its script from the `Scripts` folder next to `Scenes` (the OXI App's layout) when a file with the script name exists (`.e16script`, `.e16script.txt`, `.lua`).
+- Library, On computer: when the chosen folder has a `Scripts` subfolder (the OXI App's layout), its scripts are listed below the scenes with their upload size. A script can be viewed, loaded into the open scene, dragged onto a scene file to put it into that file, or deleted.
 
 ## [1.3.4] - 2026-12-20
 

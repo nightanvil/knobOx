@@ -22,7 +22,7 @@ knobOx is free and stays free. If it saved you some clicking, you can buy me a c
 - **Pages:** copy pages between scenes with the page library, write navigation pushes from templates, copy and swap pages.
 - **CC overview:** 16 channels × 128 CCs, duplicates highlighted, free CCs listed.
 - **Device transfer:** byte-identical to the OXI App. Scenes with Lua scripts are sent unchanged.
-- **Lua scripts:** load a `.e16script` or `.lua` file into a scene, view it, or remove it. For the upload, comments (including `--@assign` lines) and indentation are stripped; the scene file keeps the full source.
+- **Lua scripts:** load a `.e16script` or `.lua` file into a scene, view it, or remove it. For the upload, comments (including `--@assign` lines) and indentation are stripped; the scene file keeps the full source. The `Scripts` folder next to `Scenes` is listed in the library; drag a script onto a scene file to put it in.
 - Undo/redo, and unknown fields are always saved unchanged.
 
 > [!WARNING]

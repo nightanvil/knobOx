@@ -52,6 +52,7 @@
   <li>If the folder has a <code>Scenes</code> subfolder (like the OXI App's storage folder), that subfolder is used. So you can point knobOx at the same folder as the OXI App.</li>
   <li><b>New scene</b> creates an empty scene, as in an unused E16 slot (pages "P. 1" to "P.12", page n on MIDI channel n). Enter a name (up to 7 characters); <kbd>Ctrl</kbd>+<kbd>S</kbd> saves it into the folder as <code>&lt;name&gt;.oxie16</code>, without a folder it is downloaded.</li>
   <li>Each file has three buttons: <b>open</b> (pencil), <b>clone</b> (copies the file under a new name, <code>&lt;name&gt;_clone</code> by default) and <b>delete</b> (trash). Deleting is permanent, there is no trash bin.</li>
+  <li>If the folder also has a <code>Scripts</code> subfolder (the OXI App's layout), its Lua scripts (<code>.e16script</code>, <code>.lua</code>) are listed below the scenes, with the size they take on the E16 (without comments). Per script: <b>view</b> (eye), <b>load</b> into the scene open in the editor (arrow, only while a scene is open) and <b>delete</b>. <b>Drag a script onto a scene file</b> to put it into that file (it asks first; for the scene open in the editor, the script is loaded there and you save as usual).</li>
 </ul>
 <h3>On device</h3>
 <ul>

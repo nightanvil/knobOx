@@ -122,6 +122,34 @@
   }
 
   /*
+   * Lua scripts live in a "Scripts" folder next to "Scenes" (the OXI App's layout).
+   * listScripts returns null when the chosen folder has no "Scripts" folder, otherwise
+   * [{ name, handle, text }] of its .e16script / .e16script.txt / .lua files.
+   */
+  const SCRIPT_EXT = /\.(e16script(\.txt)?|lua)$/i;
+  async function scriptsDir(dir) {
+    try { return await dir.getDirectoryHandle('Scripts'); } catch (e) { return null; }
+  }
+  async function listScripts(dir) {
+    const d = await scriptsDir(dir);
+    if (!d) return null;
+    const out = [];
+    for await (const [name, h] of d.entries()) {
+      if (h.kind !== 'file' || !SCRIPT_EXT.test(name)) continue;
+      let text = '';
+      try { text = await (await h.getFile()).text(); } catch (e) { /* unreadable file: still listed */ }
+      out.push({ name, handle: h, text });
+    }
+    return out.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+  }
+  /* Delete <name> from the "Scripts" folder. Permanent: the API has no trash. */
+  async function removeScript(dir, name) {
+    const d = await scriptsDir(dir);
+    if (!d) throw new Error('No "Scripts" folder');
+    await d.removeEntry(name);
+  }
+
+  /*
    * The script file for a script name in the "Scripts" folder next to "Scenes" (the OXI App's layout),
    * or null. Matches <name>.e16script, .e16script.txt or .lua, case-insensitively; a longer file name
    * also matches when the name stored on the E16 is its first 18 characters (the header field is cut there).
@@ -174,5 +202,5 @@
     return { browser: 'this browser', steps: null };
   }
 
-  root.E16Library = { supported, pickFolder, storedFolder, forget, list, read, write, exists, save, remove, readFileAt, writeFileAt, removeFileAt, listJsonAt, findScript, fileNameFor, enableHint };
+  root.E16Library = { supported, pickFolder, storedFolder, forget, list, read, write, exists, save, remove, readFileAt, writeFileAt, removeFileAt, listJsonAt, findScript, listScripts, removeScript, fileNameFor, enableHint };
 })(window);
