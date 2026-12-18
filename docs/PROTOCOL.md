@@ -143,6 +143,22 @@ The editor does not show `color2`; it keeps the value read from the file or devi
 
 The `code.code` field of the scene file (the minified Lua script, UTF-8), zero-padded. Scenes without a script send 8192 zero bytes. `code.fullScript` (the unminified source) stays on the computer and is not transferred.
 
+## Lua debug output
+
+While switched on, the E16 sends what scripts print on the same port, also in the middle of a transfer. Neither command is answered.
+
+| Message | Meaning |
+|---|---|
+| `F0 00 21 5B 02 01 09 01 F7` | host: send Lua output (the OXI App sends this on its Lua Debug page) |
+| `F0 00 21 5B 02 01 09 00 F7` | host: stop |
+| `F0 00 21 5B 02 01 09 <type> t0 t1 t2 t3 t4 <text> F7` | device: one line |
+
+- `type`: `02` = `print()` output, `04` = note from the firmware (seen: `"N messages dropped (console full)"`, sent when a script prints faster than the E16 sends, about one line per 50 ms).
+- `t0..t4`: milliseconds since power-on, 7 bits per byte, least significant first.
+- `text`: UTF-8 without a line break, 7-bit packed like the scene data (no length, no checksum).
+
+A host waiting for a reply has to skip these messages (byte 6 is `09`, never `08`).
+
 ## Open questions
 
 - Meaning of `07 52`, error replies of the device (e.g. on CRC mismatch), behaviour with other firmware versions.

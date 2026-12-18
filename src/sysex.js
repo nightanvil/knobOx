@@ -364,6 +364,11 @@
   }
 
   function isAck(d) { return d.length === ACK.length && ACK.every((v, i) => d[i] === v); }
+  /*
+   * Lua debug output: while a host has switched it on (09 01), the E16 sends what scripts print as
+   * F0 00 21 5B 02 01 09 ... F7 on the same port, also in the middle of a transfer (docs/PROTOCOL.md).
+   */
+  function isLuaDebug(d) { return d.length >= 8 && OXI.every((v, i) => d[i] === v) && d[6] === 0x09; }
 
   /*
    * One SysEx exchange: send msg, resolve with the first SysEx reply that `accept` returns truthy for.
@@ -384,6 +389,8 @@
           buf.push(b);
           if (b === 0xF7) {
             const m = Uint8Array.from(buf); buf = null;
+            // A running script's print output is never a reply.
+            if (isLuaDebug(m)) continue;
             if (waiter) { const w = waiter; waiter = null; clearTimeout(w.timer); w.resolve(m); }
           }
         }
@@ -545,7 +552,7 @@
 
   const api = {
     SLOTS, stm32Crc, pack7, unpack7, encodeScene, decodeScene, checkScene, parseResponse, request,
-    toSyx, splitSyx, emptyScene, midiAccess, findPorts, portList, sendScene, uploadScene, verifyBlocks, readScene, listScenes, isAck, ACK,
+    toSyx, splitSyx, emptyScene, midiAccess, findPorts, portList, sendScene, uploadScene, verifyBlocks, readScene, listScenes, isAck, isLuaDebug, ACK,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.E16Sysex = api;
