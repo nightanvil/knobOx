@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - Library: while a scene is open in the editor, a bar at the top shows it with a "Back to editor" button.
+- Lua console (button in the top bar): a panel at the bottom that shows what the scripts on the E16 print, with timestamps; clear, copy and save as a text file. It switches the E16's Lua output on while open and off when closed (`docs/PROTOCOL.md`, "Lua debug output").
 
 ## [1.3.4] - 2026-12-20
 

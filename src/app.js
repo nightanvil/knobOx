@@ -552,6 +552,7 @@
       access.onstatechange = ev => {
         if (window.E16Diag) window.E16Diag.log('midi', 'statechange' + (ev && ev.port ? ': "' + ev.port.name + '" ' + ev.port.type + ' ' + ev.port.state + '/' + ev.port.connection : ''));
         updatePorts(); renderLibrary();
+        if (window.E16Console) window.E16Console.portsChanged();
       };
     }
     updatePorts();
@@ -2326,6 +2327,10 @@
     initTheme();
     // Guarded: a cached index.html from before the help existed has no Help button.
     if ($('#btnHelp')) $('#btnHelp').addEventListener('click', () => openHelp());
+    if (window.E16Console) {
+      window.E16Console.init({ connect: connectMidi });
+      $('#btnConsole').addEventListener('click', () => window.E16Console.toggle());
+    }
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && helpEl && !helpEl.hidden) { e.preventDefault(); closeHelp(); } });
     $('#selAll').addEventListener('click', () => { S.sel = new Set([...Array(16).keys()]); render(); });
     $('#selNone').addEventListener('click', () => { S.sel = new Set(); render(); });

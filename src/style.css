@@ -439,3 +439,24 @@ body.noscroll { overflow: hidden; }
   .helpbody { padding: 4px 16px 40vh; }
   .helpsec td:first-child { white-space: normal; }
 }
+
+/* Lua console, docked at the bottom */
+.console {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; height: 32vh;
+  display: flex; flex-direction: column; background: var(--panel); border-top: 1px solid var(--line);
+  box-shadow: var(--shadow);
+}
+.console[hidden] { display: none; }
+.congrip { height: 6px; cursor: ns-resize; flex: none; margin-top: -3px; }
+.conbar { display: flex; align-items: center; gap: 8px; padding: 2px 12px 6px; flex: none; }
+.conbar .grow { flex: 1; }
+.constatus.warn { color: var(--warn); }
+.conout {
+  flex: 1; overflow: auto; margin: 0 12px 10px; padding: 6px 8px; border-radius: var(--radius);
+  background: var(--bg); border: 1px solid var(--line);
+  font: 12.5px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.conout:focus-visible { outline: 2px solid var(--focus); }
+.conline .contime { color: var(--muted); user-select: none; }
+.conline.system, .conline.note { color: var(--muted); font-style: italic; }
+.conline.other, .conline.note.warn { color: var(--warn); }

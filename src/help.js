@@ -39,6 +39,7 @@
   <tr><td>Close</td><td>Closes the scene and goes back to the Library.</td></tr>
   <tr><td>Undo / Redo</td><td><kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd>. Every change can be undone.</td></tr>
   <tr><td>Theme</td><td>Follow the system, dark or light.</td></tr>
+  <tr><td>Lua console</td><td>Opens a panel at the bottom with what the scripts on the E16 print (<code>print(...)</code>), like the OXI App's Lua Debug page. It stays open in the Library and the editor; drag its top edge to resize. The E16 sends its output only while the console is open, and timestamps each line (hover a line for the E16's time since power-on). When a script prints faster than the E16 can send, it drops lines and says so. Clear, Copy and Save work on all lines shown (the last 5000).</td></tr>
   <tr><td>Help</td><td>This page.</td></tr>
 </table>
 <p>The bar above the editor always shows which scene you are editing and where it comes from: a file, the scene folder or an E16 slot. Nothing is overwritten without asking first.</p>`,
