@@ -431,7 +431,7 @@
     }
     if (S.lib.dir) {
       const name = S.source && S.source.kind === 'device' ? L().fileNameFor(S.scene.title) : S.fileName;
-      const res = await saveToFolder(S.scene, name, S.source && S.source.scriptMissing, 'the scene in the editor');
+      const res = await saveToFolder(S.scene, name, scriptLocked(), 'the scene in the editor');
       if (!res) return;
       S.fileHandle = res.handle; S.fileName = name;
       S.source = Object.assign({}, S.source, { kind: S.source && S.source.kind === 'device' ? 'device' : 'folder', savedTo: name });
@@ -454,7 +454,7 @@
   async function renameAndSave(name) {
     const oldName = S.fileName, oldHandle = S.fileHandle;
     let res;
-    try { res = await saveToFolder(S.scene, name, !!(S.source && S.source.scriptMissing), 'the scene in the editor'); }
+    try { res = await saveToFolder(S.scene, name, scriptLocked(), 'the scene in the editor'); }
     catch (e) { toast('Could not write ' + name + ': ' + e.message + (onLinux() ? ' ' + FOLDER_FLATPAK : ''), true); return; }
     if (!res) return;
     S.fileHandle = res.handle; S.fileName = name;
@@ -485,7 +485,7 @@
     if (!name) return toast('No file name given', true);
     if (!/\.oxie16$/i.test(name)) name += '.oxie16';
     const text = JSON.stringify(S.scene);
-    const scriptMissing = S.source && S.source.scriptMissing;
+    const scriptMissing = scriptLocked();
     if (S.lib.dir) {
       let res;
       try { res = await saveToFolder(S.scene, name, scriptMissing, 'the scene in the editor'); }
@@ -760,7 +760,7 @@
   }
   function scriptMissingText(scene) {
     return '"' + scene.title + '" uses the script "' + scene.code.scriptName + '", which cannot be read from the E16 yet. ' +
-      'Pages and settings were loaded; the script itself is missing, so this copy cannot be sent back.';
+      'Pages and settings were loaded. To send this scene back, load the script from a file (Scene tab, Script) or remove it there.';
   }
 
   /*
@@ -1080,7 +1080,7 @@
       el('b', { class: 'srctitle' }, S.scene.title || '(untitled)'),
       el('span', { class: 'muted' }, text),
       S.dirty ? el('span', { class: 'badge warn' }, 'unsaved changes') : null,
-      S.source && S.source.scriptMissing ? el('span', { class: 'badge warn', title: 'The script cannot be read from the E16 yet' }, 'script not loaded') : null,
+      scriptLocked() ? el('span', { class: 'badge warn', title: 'The script cannot be read from the E16 yet' }, 'script not loaded') : null,
     ].filter(Boolean);
   }
 
@@ -1093,8 +1093,8 @@
       : S.lib.dir ? 'into the scene folder (Ctrl+S)' : 'download as .oxie16 (Ctrl+S)'));
     $('#btnSaveAs').disabled = !has;
     setTip($('#btnSaveAs'), 'Save as …: ' + (S.lib.dir ? 'into the scene folder under a new name' : 'under a new name') + ' (Ctrl+Shift+S)');
-    $('#btnSaveDevice').disabled = !has || !!src.scriptMissing;
-    setTip($('#btnSaveDevice'), 'Save to E16 …: ' + (src.scriptMissing ? 'disabled, the script of this scene could not be read from the E16'
+    $('#btnSaveDevice').disabled = !has || scriptLocked();
+    setTip($('#btnSaveDevice'), 'Save to E16 …: ' + (scriptLocked() ? 'disabled, the script of this scene could not be read from the E16. Load it from a file or remove it (Scene tab, Script)'
       : src.kind === 'device' ? 'choose a slot (slot ' + src.slot + ' preselected) and send the scene' : 'choose a slot and send the scene'));
     $('#btnClose').disabled = !has;
     setTip($('#btnLibrary'), S.view === 'library' && S.scene ? 'Back to editor' : 'Library');
@@ -2136,12 +2136,95 @@
       extraKeys(s, known));
 
     const icon = el('fieldset', null, el('legend', null, 'Icon (16×16)'), iconEditor(s));
-    const code = s.code ? el('fieldset', null, el('legend', null, 'Script'),
-      row('scriptName', el('code', null, s.code.scriptName || '–')),
-      row('code', el('span', null, (s.code.code || '').length + ' characters')),
-      row('fullScript', el('span', null, (s.code.fullScript || '').length + ' characters')),
-      el('p', { class: 'muted' }, 'Scripts are kept unchanged.')) : null;
-    pane.replaceChildren(el('div', { class: 'scenecols' }, el('div', null, general, icon, code), el('div', null, raw)));
+    pane.replaceChildren(el('div', { class: 'scenecols' }, el('div', null, general, icon, scriptSection(s)), el('div', null, raw)));
+  }
+
+  // ---------- scene script (Lua) ----------
+  /*
+   * A scene carries one Lua script: code.fullScript is the source as written (kept in the file),
+   * code.code is what is sent to the E16 (for scripts loaded here: the source without comments,
+   * --@assign lines and indentation, see src/lua.js), code.scriptName is shown on the device.
+   */
+  const LUA = () => window.E16Lua;
+  /*
+   * The scene came from the E16 without its script (it cannot be read back) and still names one:
+   * sending it would erase the script on the device. Derived from the scene, so undo/redo keep it right.
+   */
+  function scriptLocked() {
+    const c = S.scene && S.scene.code;
+    return !!(S.source && S.source.scriptMissing && c && c.scriptName && !c.code);
+  }
+  function scriptSection(s) {
+    const c = s.code || {};
+    const has = !!(c.code || c.fullScript);
+    const missing = scriptLocked();
+    const size = LUA().utf8Length(c.code);
+    const nAssign = LUA().assigns(c.fullScript).length;
+    const fileIn = el('input', { type: 'file', accept: '.e16script,.lua,.txt', hidden: true,
+      onchange: e => { const f = e.target.files[0]; e.target.value = ''; if (f) loadScriptFile(f); } });
+    return el('fieldset', null, el('legend', null, 'Script'),
+      has || c.scriptName ? row('Name', textEl(c.scriptName || '', v => commit(() => { s.code.scriptName = cutScriptName(v); }),
+        { maxlength: LUA().SCRIPT_NAME_LEN, class: 'w-name' }), 'Script name stored in the scene (up to 18 characters)') : null,
+      has ? row('Size', el('span', { class: size > LUA().LIMIT ? 'warn' : null },
+        size + ' of ' + LUA().LIMIT + ' bytes sent to the E16' + (c.fullScript ? ' (source: ' + LUA().utf8Length(c.fullScript) + ')' : ''))) : null,
+      nAssign ? row('Assignments', el('span', null, nAssign + ' × --@assign'), 'Script parameters for encoders (turn type Script, script ID)') : null,
+      missing && !has ? fieldHint('The script "' + c.scriptName + '" cannot be read from the E16. Load it from a file to send this scene, or remove it to send the scene without a script.', true) : null,
+      !has && !missing ? el('p', { class: 'muted' }, 'No script. Load a .e16script or .lua file to add one.') : null,
+      fileIn,
+      btnRow(
+        actBtn(has ? 'Replace …' : 'Load from file …', () => fileIn.click(), { title: 'Load a .e16script or .lua file into this scene' }),
+        has ? actBtn('View', viewScript) : null,
+        has || c.scriptName ? actBtn('Remove', removeScript, { title: 'Remove the script from this scene' }) : null),
+      fieldHint('For the upload, comments (including --@assign lines) and indentation are removed; the scene file keeps the full source.'));
+  }
+  function cutScriptName(v) {
+    let n = String(v || '');
+    while (LUA().utf8Length(n) > LUA().SCRIPT_NAME_LEN) n = n.slice(0, -1);
+    return n;
+  }
+  function loadScriptFile(file) {
+    const r = new FileReader();
+    r.onload = async () => {
+      const source = String(r.result);
+      const code = LUA().strip(source);
+      const size = LUA().utf8Length(code);
+      if (!code) { toast(file.name + ': no Lua code found', true); return; }
+      if (size > LUA().LIMIT) {
+        toast(file.name + ': ' + size + ' bytes without comments, the E16 takes at most ' + LUA().LIMIT + '.', true);
+        return;
+      }
+      const name = LUA().scriptName(file.name);
+      const old = S.scene.code || {};
+      if ((old.code || old.fullScript) && !(await askConfirm('Replace the script "' + (old.scriptName || '?') + '" with ' + file.name + '?', 'Replace'))) return;
+      commit(() => { S.scene.code = { code, fullScript: source, scriptName: name }; }, 'Script "' + name + '" loaded (' + size + ' bytes for the E16)');
+    };
+    r.onerror = () => toast('Could not read ' + file.name, true);
+    r.readAsText(file);
+  }
+  async function removeScript() {
+    const c = S.scene.code || {};
+    const missing = scriptLocked();
+    const msg = 'Remove the script "' + (c.scriptName || '') + '" from this scene?'
+      + (missing || (S.source && S.source.kind === 'device') ? '\n\nSending the scene to the E16 then erases the script in that slot.' : '');
+    if (!(await askConfirm(msg, 'Remove'))) return;
+    commit(() => { S.scene.code = { code: '', fullScript: '', scriptName: '' }; }, 'Script removed');
+  }
+  function viewScript() {
+    const c = S.scene.code || {};
+    const views = [['source', 'Source', c.fullScript], ['code', 'Sent to the E16', c.code]].filter(v => v[2]);
+    const area = el('textarea', { class: 'diaglog scriptview', readonly: true, spellcheck: 'false' });
+    const sel = el('select', { onchange: () => show(sel.value) },
+      ...views.map(v => el('option', { value: v[0] }, v[1] + ' (' + LUA().utf8Length(v[2]) + ' bytes)')));
+    function show(k) { area.value = (views.find(v => v[0] === k) || views[0])[2]; area.scrollTop = 0; }
+    show(views[0][0]);
+    const base = (c.scriptName || 'script').replace(/[\\/:*?"<>|]/g, '_');
+    showDialog([
+      el('h2', null, 'Script "' + (c.scriptName || '') + '"'),
+      views.length > 1 ? row('Show', sel) : el('p', { class: 'muted' }, views[0][1]),
+      area,
+      el('div', { class: 'dlgactions' },
+        actBtn('Save as file', () => downloadText(base + (sel.value === 'code' ? '.min.lua' : '.e16script'), area.value))),
+    ]);
   }
 
   function iconEditor(s) {
@@ -2342,6 +2425,12 @@
       if (!e.dataTransfer.files.length) return;
       e.preventDefault();
       const file = e.dataTransfer.files[0];  // the drop data is gone once the handler yields
+      // A Lua script goes into the scene in the editor instead of replacing it.
+      if (/\.(e16script|lua)(\.txt)?$/i.test(file.name)) {
+        if (!S.scene) { toast('Open a scene first, then drop the script onto it.', true); return; }
+        loadScriptFile(file);
+        return;
+      }
       if (!(await confirmDiscard())) return;
       openFile(file);
     });

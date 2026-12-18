@@ -169,7 +169,7 @@
   <li><b>Name</b> (up to 7 characters, as shown on the E16) and <b>color</b> of the scene.</li>
   <li><b>Icon:</b> draw the 16×16 scene icon with the mouse. Clear and Invert help. The icon goes to the E16 with the scene.</li>
   <li><b>Other scene fields:</b> all other settings as raw values, e.g. what is sent when the scene is loaded.</li>
-  <li><b>Script:</b> Lua scripts are kept and sent unchanged, but not edited.</li>
+  <li><b>Script:</b> the scene's Lua script. <b>Load from file</b> (or drop a <code>.e16script</code>/<code>.lua</code> file onto the editor) adds or replaces it, <b>View</b> shows the source and what is sent to the E16, <b>Remove</b> takes it out of the scene (sending the scene then erases the script in that slot). For the upload, comments including the <code>--@assign</code> lines and indentation are removed; the scene file keeps the full source. The E16 takes up to 8000 bytes. Scripts from the OXI App are kept and sent unchanged. Scripts cannot be read back from the E16: a scene downloaded from the device can only be sent again after its script is loaded from a file or removed. Wire encoders to the script with turn or push type Script and the script ID from <code>--@assign id=…</code>.</li>
 </ul>`,
     },
     {

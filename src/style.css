@@ -380,6 +380,7 @@ dialog li { margin: 4px 0; }
 .askdlg p { margin: 0 0 10px; white-space: pre-line; overflow-wrap: anywhere; }
 .askinput { width: 100%; box-sizing: border-box; }
 .askbtns { justify-content: flex-end; }
+.scriptview { width: min(760px, 86vw); height: 55vh; }
 .diaglog { display: block; width: min(560px, 80vw); height: 40vh; box-sizing: border-box; font: 11px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre; overflow: auto; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
 
 .toast {
