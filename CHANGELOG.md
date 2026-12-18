@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Save to computer: when the scene was renamed, knobOx offers to rename its file in the scene folder to match (or keep the file name; asked once per name).
+
 ## [1.3.3] - 2026-12-09
 
 ### Added

@@ -267,6 +267,27 @@
     });
   }
   function askConfirm(message, okLabel) { return askDialog(message, undefined, okLabel); }
+  /* Like askConfirm with several answers: choices [{ label, value, primary }]; resolves the value, or null on Cancel. */
+  function askChoice(message, choices) {
+    return new Promise(resolve => {
+      const dlg = el('dialog', { class: 'askdlg' });
+      let result = null;
+      const done = v => { result = v; dlg.close(); };
+      const btns = choices.map(c => el('button', { class: 'btn' + (c.primary ? ' primary' : ''), type: 'button', onclick: () => done(c.value) }, c.label));
+      dlg.append(el('form', { method: 'dialog', onsubmit: e => e.preventDefault() },
+        ...String(message).split('\n\n').map(t => el('p', null, t)),
+        el('div', { class: 'dlgactions askbtns' },
+          el('button', { class: 'btn', type: 'button', onclick: () => done(null) }, 'Cancel'), ...btns)));
+      dlg.addEventListener('close', () => {
+        dlg.remove();
+        if (window.E16Diag) window.E16Diag.log('ask', String(message).split('\n')[0].slice(0, 90) + ' -> ' + JSON.stringify(result));
+        resolve(result);
+      });
+      document.body.append(dlg);
+      dlg.showModal();
+      (btns.find((b, i) => choices[i].primary) || btns[0]).focus();
+    });
+  }
   function askText(message, value) { return askDialog(message, value === undefined || value === null ? '' : String(value)); }
   // ---------- send to device (Web MIDI SysEx, see docs/PROTOCOL.md) ----------
   function sendDialog() {
@@ -380,7 +401,28 @@
     if (!S.scene) return;
     const text = JSON.stringify(S.scene);
     if (S.fileHandle) {
-      if (!(await askConfirm('Overwrite ' + S.fileName + ' with the scene in the editor?\n\nUse "Save as …" to save it under a different name.', 'Overwrite'))) return;
+      // The scene was renamed since it was opened or last saved: offer to rename its file in the scene
+      // folder too (asked once per name). Files whose name never matched the title (clones, "Save as",
+      // OXI App files) are left alone as long as the title stays the same.
+      const title = String(S.scene.title || '').trim();
+      const renamed = !!title && S.original && S.original.title !== S.scene.title;
+      const wanted = L().fileNameFor(S.scene.title);
+      const kept = S.keepName && S.keepName.file === S.fileName && S.keepName.title === S.scene.title;
+      let decided = false;
+      if (renamed && wanted.toLowerCase() !== S.fileName.toLowerCase() && !kept && await inSceneFolder()) {
+        // Renaming onto another existing file would replace it: then "Keep" is the default.
+        const taken = await L().exists(S.lib.dir, wanted);
+        const choice = await askChoice('The scene is now called "' + S.scene.title + '", its file is still ' + S.fileName + '.\n\n'
+          + 'Rename the file to ' + wanted + '?'
+          + (taken ? '\n\n' + wanted + ' already exists in the folder and would be replaced.' : ''), [
+          { label: 'Keep ' + S.fileName, value: 'keep', primary: taken },
+          { label: 'Rename to ' + wanted, value: 'rename', primary: !taken }]);
+        if (!choice) return;
+        if (choice === 'rename') return renameAndSave(wanted);
+        S.keepName = { file: S.fileName, title: S.scene.title };
+        decided = true;
+      }
+      if (!decided && !(await askConfirm('Overwrite ' + S.fileName + ' with the scene in the editor?\n\nUse "Save as …" to save it under a different name.', 'Overwrite'))) return;
       try {
         await L().write(S.fileHandle, text);
         markSaved(); toast('Saved ' + S.fileName); refreshFolder();
@@ -398,6 +440,37 @@
     }
     downloadText(S.fileName, text);
     markSaved(); toast('Downloaded ' + S.fileName);
+  }
+
+  /* Whether the open scene's file is one of the scene folder's files (only those can be renamed). */
+  async function inSceneFolder() {
+    if (!S.lib.dir || !S.fileHandle) return false;
+    const f = S.lib.files.find(x => x.name === S.fileName);
+    if (!f) return false;
+    try { return typeof f.handle.isSameEntry === 'function' ? await f.handle.isSameEntry(S.fileHandle) : true; }
+    catch (e) { return false; }
+  }
+  /* Save the open scene as `name` in the scene folder and delete its old file. */
+  async function renameAndSave(name) {
+    const oldName = S.fileName, oldHandle = S.fileHandle;
+    let res;
+    try { res = await saveToFolder(S.scene, name, !!(S.source && S.source.scriptMissing), 'the scene in the editor'); }
+    catch (e) { toast('Could not write ' + name + ': ' + e.message + (onLinux() ? ' ' + FOLDER_FLATPAK : ''), true); return; }
+    if (!res) return;
+    S.fileHandle = res.handle; S.fileName = name;
+    S.source = Object.assign({}, S.source, { savedTo: name });
+    markSaved();
+    let note = '';
+    // Some file systems treat names as equal that differ here (case, Unicode normalization):
+    // then the new name is the old file, which must not be deleted.
+    let same = false;
+    try { same = typeof res.handle.isSameEntry === 'function' && await res.handle.isSameEntry(oldHandle); } catch (e) { same = false; }
+    if (!same) {
+      try { await L().remove(S.lib.dir, oldName); }
+      catch (e) { note = '. The old file ' + oldName + ' could not be deleted: ' + e.message; }
+    }
+    toast('Renamed ' + oldName + ' to ' + name + res.note + note, !!(res.warn || note));
+    refreshFolder();
   }
 
   /*
