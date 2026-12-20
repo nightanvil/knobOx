@@ -2285,7 +2285,7 @@
    * Compare the cached copy of every app file with the server's copy and offer a reload when they differ.
    * The revalidating request also refreshes the cache, so a normal reload then gets the new files.
    */
-  const APP_FILES = ['src/app.js', 'src/diag.js', 'src/model.js', 'src/sysex.js', 'src/library.js', 'src/help.js', 'src/style.css'];
+  const APP_FILES = ['src/app.js', 'src/diag.js', 'src/model.js', 'src/sysex.js', 'src/library.js', 'src/help.js', 'src/console.js', 'src/style.css'];
   const UPDATE_RECHECK_MS = 5 * 60 * 1000;
   let lastUpdateCheck = 0;
   async function checkForUpdate() {

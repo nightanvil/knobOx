@@ -48,9 +48,10 @@
         h('button', { class: 'btn small icon', type: 'button', title: 'Close the console (the E16 stops sending)', 'aria-label': 'Close the console', onclick: () => toggle(false) }, '×')),
       out);
     document.body.append(panel);
-    const hgt = Number(localStorage.getItem(KEY_HEIGHT));
-    if (hgt >= 80) panel.style.height = hgt + 'px';
     ui = { panel, out, status };
+    let hgt = 0;
+    try { hgt = Number(localStorage.getItem(KEY_HEIGHT)); } catch (e) { /* storage unavailable */ }
+    if (hgt >= 80) panel.style.height = hgt + 'px';   // CSS max-height keeps it below the top bar
   }
 
   function startResize(ev) {
@@ -119,9 +120,15 @@
     append((kind === 'other' ? '[' + p.kind + '] ' : '') + p.text, kind, 'E16 time since power-on: ' + uptime(p.ms) + ' (' + p.kind + ')');
   }
 
+  // Some Web MIDI bridges have no addEventListener on ports; there onmidimessage is used, as in sysex.js.
+  function listen(input) {
+    if (typeof input.addEventListener === 'function') input.addEventListener('midimessage', onMidi);
+    else input.onmidimessage = onMidi;
+  }
   function detach() {
     if (C.input) {
-      C.input.removeEventListener('midimessage', onMidi);
+      if (typeof C.input.removeEventListener === 'function') C.input.removeEventListener('midimessage', onMidi);
+      else if (C.input.onmidimessage === onMidi) C.input.onmidimessage = null;
       C.input = null;
     }
     C.buf = null;
@@ -141,8 +148,9 @@
       detach();
       C.input = midi.input;
       if (C.input) {
-        C.input.addEventListener('midimessage', onMidi);
-        if (typeof C.input.open === 'function') C.input.open().catch(() => {});
+        try { listen(C.input); }
+        catch (e) { C.input = null; setStatus('Cannot listen to the E16: ' + e.message, true); return; }
+        if (typeof C.input.open === 'function') Promise.resolve().then(() => C.input && C.input.open()).catch(() => {});
       }
     }
     const fresh = midi.output !== C.output || C.status !== 'listening';
@@ -193,6 +201,8 @@
   function init(opts) {
     C.connect = opts.connect;
     window.addEventListener('pagehide', () => { if (C.open) sendSafe(X().LUA_OFF); });
+    // Back from the back/forward cache: the E16 was told to stop at pagehide, so switch it on again.
+    window.addEventListener('pageshow', e => { if (e.persisted && C.open) attach(); });
     window.addEventListener('resize', () => { if (C.open) syncPadding(); });
   }
 

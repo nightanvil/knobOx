@@ -259,7 +259,7 @@ input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--accent); }
 
 .side {
   background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 0 12px 8px;
-  position: sticky; top: 64px; max-height: calc(100vh - 80px); overflow: auto;
+  position: sticky; top: 64px; max-height: calc(100vh - 80px - var(--console-h, 0px)); overflow: auto;
 }
 .side > .tabs { position: sticky; top: 0; z-index: 5; background: var(--panel); margin: 0 -12px 8px; padding: 6px 12px 0; }
 .sidepane { padding-bottom: 8px; }
@@ -443,7 +443,7 @@ body.noscroll { overflow: hidden; }
 
 /* Lua console, docked at the bottom */
 .console {
-  position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; height: 32vh;
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; height: 32vh; max-height: calc(100vh - 80px);
   display: flex; flex-direction: column; background: var(--panel); border-top: 1px solid var(--line);
   box-shadow: var(--shadow);
 }
