@@ -14,6 +14,7 @@
 <h1>E16 SysEx tests</h1>
 <p>Compares <code>src/sysex.js</code> against USB captures of the OXI App (<code>test/fixtures/</code>). Serve the repository root over HTTP and open <code>/test/</code>.</p>
 <ul id="out"></ul>
+<script src="../src/model.js"></script>
 <script src="../src/sysex.js"></script>
 <script>
 (async () => {
@@ -67,6 +68,27 @@
     } catch (e) {
       report('Download with Lua output in between equals the file the OXI App wrote', false, e.message);
     }
+
+    // Icon shift wraps around: a pixel pushed over an edge comes back on the other side.
+    const M = window.E16;
+    const ic = new Array(32).fill(0);
+    M.iconSet(ic, 0, 0, 1); M.iconSet(ic, 15, 15, 1); M.iconSet(ic, 7, 3, 1);
+    const on = a => { const l = []; for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) if (M.iconGet(a, x, y)) l.push(x + ',' + y); return l.join(' '); };
+    report('Icon shift right and down wraps around', on(M.iconShift(ic, 1, 1)) === '0,0 1,1 8,4', on(M.iconShift(ic, 1, 1)));
+    report('Icon shift left and up wraps around', on(M.iconShift(ic, -1, -1)) === '6,2 14,14 15,15', on(M.iconShift(ic, -1, -1)));
+    let round = ic; for (let i = 0; i < 16; i++) round = M.iconShift(round, 1, -1);
+    report('16 icon shifts give the original icon', JSON.stringify(round) === JSON.stringify(ic) && ic[0] === 0x80);
+    const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    report('Icon flip left-right', on(M.iconFlip(ic, true)) === '15,0 8,3 0,15' && eq(M.iconFlip(M.iconFlip(ic, true), true), ic), on(M.iconFlip(ic, true)));
+    report('Icon flip top-bottom', on(M.iconFlip(ic, false)) === '15,0 7,12 0,15' && eq(M.iconFlip(M.iconFlip(ic, false), false), ic), on(M.iconFlip(ic, false)));
+    report('Icon rotate clockwise', on(M.iconRotate(ic, true)) === '15,0 12,7 0,15', on(M.iconRotate(ic, true)));
+    let r4 = ic; for (let i = 0; i < 4; i++) r4 = M.iconRotate(r4, true);
+    report('Icon rotate: 4 × clockwise and clockwise + counterclockwise give the original', eq(r4, ic) && eq(M.iconRotate(M.iconRotate(ic, true), false), ic));
+    const dot = new Array(32).fill(0); M.iconSet(dot, 0, 0, 1); M.iconSet(dot, 1, 0, 1); M.iconSet(dot, 0, 2, 1);
+    report('Icon center: a 2×3 drawing in the corner moves to x 7–8, y 6–8', on(M.iconCenter(dot)) === '7,6 8,6 7,8', on(M.iconCenter(dot)));
+    const split = M.iconShift(M.iconShift(dot, -1, -1), -1, 0);   // shifted over the left and top edges
+    report('Icon center joins a drawing shifted over the edges', on(M.iconCenter(split)) === '7,6 8,6 7,8', on(M.iconCenter(split)));
+    report('Icon center keeps an empty icon empty', eq(M.iconCenter(new Array(32).fill(0)), new Array(32).fill(0)));
   } catch (e) {
     report('Test run', false, e.message);
   }

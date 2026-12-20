@@ -2150,16 +2150,42 @@
     const grid = el('div', { class: 'icongrid', onmouseleave: () => { if (painting !== null) { painting = null; finish(); } } });
     const work = s.icon.slice();
     function finish() { commit(() => { s.icon = work.slice(); }); }
+    // Preview as on the E16's OLED: light on black, one canvas pixel per icon pixel, shown doubled.
+    const canvas = el('canvas', { class: 'iconprev', width: 16, height: 16 });
+    function drawPreview() {
+      const g = canvas.getContext('2d');
+      g.fillStyle = '#000'; g.fillRect(0, 0, 16, 16);
+      g.fillStyle = '#fff';
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) if (M.iconGet(work, x, y)) g.fillRect(x, y, 1, 1);
+    }
+    const paint = (px, x, y) => { M.iconSet(work, x, y, painting); px.classList.toggle('on', painting); drawPreview(); };
     for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
       const px = el('span', { class: 'px' + (M.iconGet(work, x, y) ? ' on' : '') });
-      px.addEventListener('mousedown', e => { e.preventDefault(); painting = !M.iconGet(work, x, y); M.iconSet(work, x, y, painting); px.classList.toggle('on', painting); });
-      px.addEventListener('mouseenter', () => { if (painting === null) return; M.iconSet(work, x, y, painting); px.classList.toggle('on', painting); });
+      px.addEventListener('mousedown', e => { e.preventDefault(); painting = !M.iconGet(work, x, y); paint(px, x, y); });
+      px.addEventListener('mouseenter', () => { if (painting !== null) paint(px, x, y); });
       px.addEventListener('mouseup', () => { if (painting !== null) { painting = null; finish(); } });
       grid.append(px);
     }
-    return el('div', null, grid, el('div', { class: 'inl' },
-      el('button', { class: 'btn small', onclick: e => { e.preventDefault(); commit(() => { s.icon = s.icon.map(() => 0); }); } }, 'Clear'),
-      el('button', { class: 'btn small', onclick: e => { e.preventDefault(); commit(() => { s.icon = s.icon.map(b => (~b) & 255); }); } }, 'Invert')));
+    drawPreview();
+    const preview = el('figure', { class: 'iconpreview', title: 'The icon as the E16 shows it' },
+      canvas, el('figcaption', { class: 'muted' }, 'Preview'));
+    const tool = (text, title, fn, label) => el('button', { class: 'btn small', title, 'aria-label': label || title,
+      onclick: e => { e.preventDefault(); commit(() => { s.icon = fn(s.icon); }); } }, text);
+    return el('div', null, el('div', { class: 'iconwrap' }, grid, preview),
+      el('div', { class: 'icontools' },
+        el('div', { class: 'inl' },
+          tool('Clear', 'Clear all pixels', ic => ic.map(() => 0)),
+          tool('Invert', 'Invert all pixels', ic => ic.map(b => (~b) & 255)),
+          tool('Center', 'Move the drawing to the middle', M.iconCenter)),
+        el('div', { class: 'inl' }, el('span', { class: 'muted icontoollabel' }, 'Shift'),
+          ...[['←', 'left', -1, 0], ['→', 'right', 1, 0], ['↑', 'up', 0, -1], ['↓', 'down', 0, 1]].map(([sym, dir, dx, dy]) =>
+            tool(sym, 'Shift the icon one pixel ' + dir + ' (pixels wrap around to the other side)', ic => M.iconShift(ic, dx, dy), 'Shift icon ' + dir))),
+        el('div', { class: 'inl' }, el('span', { class: 'muted icontoollabel' }, 'Flip'),
+          tool('↔', 'Flip left-right', ic => M.iconFlip(ic, true), 'Flip icon left-right'),
+          tool('↕', 'Flip top-bottom', ic => M.iconFlip(ic, false), 'Flip icon top-bottom'),
+          el('span', { class: 'muted icontoollabel' }, 'Rotate'),
+          tool('↺', 'Rotate 90° counterclockwise', ic => M.iconRotate(ic, false), 'Rotate icon counterclockwise'),
+          tool('↻', 'Rotate 90° clockwise', ic => M.iconRotate(ic, true), 'Rotate icon clockwise'))));
   }
 
   // ---------- dialogs ----------

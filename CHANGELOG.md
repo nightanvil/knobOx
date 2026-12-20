@@ -8,6 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - Library: while a scene is open in the editor, a bar at the top shows it with a "Back to editor" button.
+- Scene tab, Icon: Center moves the drawing to the middle; arrow buttons shift the icon by one pixel left, right, up or down (pixels pushed over an edge come back on the other side); Flip mirrors it left-right or top-bottom; Rotate turns it by 90° either way.
+- Scene tab, Icon: a preview next to the grid shows the icon light on black, as on the E16's display, updated while drawing.
 
 ## [1.3.4] - 2026-12-20
 

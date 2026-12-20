@@ -167,7 +167,7 @@
       html: `
 <ul>
   <li><b>Name</b> (up to 7 characters, as shown on the E16) and <b>color</b> of the scene.</li>
-  <li><b>Icon:</b> draw the 16×16 scene icon with the mouse. Clear and Invert help. The icon goes to the E16 with the scene.</li>
+  <li><b>Icon:</b> draw the 16×16 scene icon with the mouse; next to it a preview shows it light on black, as on the E16. Clear and Invert help; Center moves the drawing to the middle. The arrows shift it by one pixel (pixels pushed over an edge come back on the other side), Flip mirrors it left-right or top-bottom, Rotate turns it by 90°. The icon goes to the E16 with the scene.</li>
   <li><b>Other scene fields:</b> all other settings as raw values, e.g. what is sent when the scene is loaded.</li>
   <li><b>Script:</b> Lua scripts are kept and sent unchanged, but not edited.</li>
 </ul>`,
