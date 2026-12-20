@@ -17,6 +17,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Reading a slot no longer sends a guessed script request (the E16 does not answer it, and the OXI App does not read scripts either); scripts come from the script library.
 
+## [1.3.4] - 2026-12-20
+
+Tested on Linux with E16 firmware 1.3.1.
+
+### Added
+
+- "New scene" in the Library (On computer): creates an empty scene (as in an unused E16 slot) under a name you enter.
+- Save to computer: when the scene was renamed, knobOx offers to rename its file in the scene folder to match (or keep the file name; asked once per name; #4, by Nicolai).
+
+### Fixed
+
+- Transfers failed while a script on the E16 was printing with its Lua output switched on (e.g. by the OXI App's Lua Debug page): the printed line was taken as the device's reply ("Not an E16 data message"). These messages are now skipped. Format in `docs/PROTOCOL.md`, "Lua debug output" (#3, by Nicolai).
+- Ctrl+S while typing in a field saved the scene without the value being typed (fields take their value when they lose focus). Ctrl+S now takes the value first.
+
 ## [1.3.3] - 2026-12-09
 
 ### Added
@@ -210,7 +224,8 @@ First public release.
 - USB-MIDI protocol description in `docs/PROTOCOL.md`, browser test page with capture fixtures.
 - GitHub link in the app header.
 
-[Unreleased]: https://github.com/nightanvil/knobOx/compare/v1.3.3...HEAD
+[Unreleased]: https://github.com/nightanvil/knobOx/compare/v1.3.4...HEAD
+[1.3.4]: https://github.com/nightanvil/knobOx/compare/v1.3.3...v1.3.4
 [1.3.3]: https://github.com/nightanvil/knobOx/compare/v1.3.2...v1.3.3
 [1.3.2]: https://github.com/nightanvil/knobOx/compare/v1.3.1...v1.3.2
 [1.3.1]: https://github.com/nightanvil/knobOx/compare/v1.3.0...v1.3.1

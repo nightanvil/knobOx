@@ -46,6 +46,27 @@
     report('Page read request matches the capture', req === 'f0 00 21 5b 02 01 07 01 02 00 00 00 00 00 00 f7', req);
 
     report('ACK detection', X.isAck(X.ACK) && !X.isAck([0xF0, 0xF7]));
+
+    // A script printing on the E16 (Lua output on): a debug message arrives before every reply.
+    // Real message from an E16 (firmware 1.3.1): print("tick 1").
+    const print = [0xF0, 0x00, 0x21, 0x5B, 0x02, 0x01, 0x09, 0x02, 0x6D, 0x74, 0x32, 0x00, 0x00, 0x00, 0x74, 0x69, 0x63, 0x6B, 0x20, 0x31, 0xF7];
+    report('Lua debug detection', X.isLuaDebug(print) && !X.isLuaDebug(X.ACK));
+    const raw = X.splitSyx(await bytes('fixtures/device_read_calibration_slot3.syx'));
+    let listener = null;
+    const ports = {
+      input: { name: 'mock', addEventListener: (t, f) => { listener = f; }, removeEventListener: () => { listener = null; } },
+      output: { name: 'mock', send: m => {
+        const i = parts.findIndex(p => p.cmd === m[7] && p.idx === m[9]);
+        if (i < 0) return;   // no reply, e.g. for the script block
+        setTimeout(() => { listener({ data: Uint8Array.from(print) }); listener({ data: raw[i] }); }, 1);
+      } },
+    };
+    try {
+      const read = await X.readScene(ports, 3, null, 500);
+      report('Download with Lua output in between equals the file the OXI App wrote', JSON.stringify(read) === text);
+    } catch (e) {
+      report('Download with Lua output in between equals the file the OXI App wrote', false, e.message);
+    }
   } catch (e) {
     report('Test run', false, e.message);
   }
