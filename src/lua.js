@@ -71,7 +71,9 @@
       out += c;
       i++;
     }
-    return out.replace(/ +$/gm, '').replace(/^\n+/, '').replace(/\n+$/, '');
+    // flush() never writes whitespace at the start, the end or before a newline, so nothing is trimmed
+    // here: a trim would also change strings and long strings, which are copied unchanged.
+    return out;
   }
 
   /* --@assign key=value ... with values as numbers, true/false or "quoted strings". */

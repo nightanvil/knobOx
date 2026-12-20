@@ -85,6 +85,8 @@
     const want = ['local s = "not -- a comment"', "local t = 'single -- quoted' .. [==[long -- string", '   ]==]', 'local u = "a\\\\"', 'if s then print(s, t, u) end'].join('\n');
     const got = LUA.strip(src);
     report('Lua stripping removes comments and --@assign, keeps strings', got === want, got === want ? '' : JSON.stringify(got));
+    const ls = 'local t = [[a   \nb]]  \n  print(t)';
+    report('Lua stripping keeps trailing spaces inside long strings', LUA.strip(ls) === 'local t = [[a   \nb]]\nprint(t)', JSON.stringify(LUA.strip(ls)));
     report('--@assign directives are read', LUA.assigns(src).length === 1 && LUA.assigns(src)[0].abbr === 'CUT');
     report('Script name from the file name, cut to 18 bytes', LUA.scriptName('RampKnob-Bonszai-extended.e16script') === 'RampKnob-Bonszai-e');
   } catch (e) {

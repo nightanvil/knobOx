@@ -152,25 +152,27 @@
   /*
    * The script file for a script name in the "Scripts" folder next to "Scenes" (the OXI App's layout),
    * or null. Matches <name>.e16script, .e16script.txt or .lua, case-insensitively; a longer file name
-   * also matches when the name stored on the E16 is its first 18 characters (the header field is cut there).
+   * also matches when the name stored on the E16 is its first 18 bytes (the header field is cut there)
+   * and no other file starts with them.
    */
   async function findScript(dir, scriptName) {
     const want = String(scriptName || '').toLowerCase();
     if (!want) return null;
     let d;
     try { d = await dir.getDirectoryHandle('Scripts'); } catch (e) { return null; }
+    const cut = new TextEncoder().encode(want).length >= 18;   // the name may be a cut longer file name
     let best = null;
+    const prefixed = [];
     for await (const [name, h] of d.entries()) {
       if (h.kind !== 'file') continue;
       const m = /^(.*?)(\.e16script(\.txt)?|\.lua)$/i.exec(name);
       if (!m) continue;
       const base = m[1].toLowerCase();
-      const exact = base === want;
-      if (exact || (want.length >= 18 && base.startsWith(want))) {
-        best = { name, handle: h, exact };
-        if (exact) break;
-      }
+      if (base === want) { best = { name, handle: h }; break; }
+      if (cut && base.startsWith(want)) prefixed.push({ name, handle: h });
     }
+    // Several longer names starting with the cut name: which one the E16 runs is unknown, so none is taken.
+    if (!best && prefixed.length === 1) best = prefixed[0];
     return best ? { name: best.name, text: await (await best.handle.getFile()).text() } : null;
   }
 

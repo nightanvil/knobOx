@@ -785,6 +785,13 @@
     if (window.E16Diag) window.E16Diag.log('app', 'Script "' + scene.code.scriptName + '" loaded from Scripts/' + f.name);
     return f.name;
   }
+  /* Whether the scene folder's file `name` holds a script named `scriptName`. */
+  async function fileHasScript(name, scriptName) {
+    const f = S.lib.files.find(x => x.name.toLowerCase() === name.toLowerCase());
+    if (!f) return false;
+    try { const c = JSON.parse(await L().read(f.handle)).code; return !!(c && c.code && c.scriptName === scriptName); }
+    catch (e) { return false; }
+  }
   function scriptMissingText(scene) {
     return '"' + scene.title + '" uses the script "' + scene.code.scriptName + '", which cannot be read from the E16 yet. ' +
       'Pages and settings were loaded. To send this scene back, load the script from a file (Scene tab, Script) or remove it there.';
@@ -826,7 +833,8 @@
       toast(scene.scriptMissing ? scriptMissingText(scene) : 'Downloaded slot ' + slot + ' as ' + name, scene.scriptMissing);
       return true;
     }
-    const found = scene.scriptMissing ? await scriptFromFolder(scene) : null;
+    // An existing file with the same script keeps its copy (saveToFolder); Scripts/ is used otherwise.
+    const found = scene.scriptMissing && !(await fileHasScript(name, scene.code.scriptName)) ? await scriptFromFolder(scene) : null;
     const res = await saveToFolder(scene, name, !!scene.scriptMissing && !found, 'slot ' + slot);
     if (!res) return false;
     toast('Saved slot ' + slot + ' as ' + name + res.note + (found ? ' (script from Scripts/' + found + ')' : ''), res.warn);
@@ -1064,8 +1072,7 @@
     const sf = (S.lib.scripts || []).find(x => x.name === scriptFile);
     if (!sf) return;
     if (S.scene && S.fileHandle && S.fileName === f.name) {
-      await loadScriptText(sf.text, sf.name);
-      toast('Loaded ' + sf.name + ' into the open scene ' + f.name + '. Save it to write the file.');
+      if (await loadScriptText(sf.text, sf.name)) toast('Loaded ' + sf.name + ' into the open scene ' + f.name + '. Save it to write the file.');
       return;
     }
     const prep = prepareScript(sf.text, sf.name);
@@ -2270,8 +2277,10 @@
     const fileIn = el('input', { type: 'file', accept: '.e16script,.lua,.txt', hidden: true,
       onchange: e => { const f = e.target.files[0]; e.target.value = ''; if (f) loadScriptFile(f); } });
     return el('fieldset', null, el('legend', null, 'Script'),
-      has || c.scriptName ? row('Name', textEl(c.scriptName || '', v => commit(() => { s.code.scriptName = cutScriptName(v); }),
-        { maxlength: LUA().SCRIPT_NAME_LEN, class: 'w-name' }), 'Script name stored in the scene (up to 18 characters)') : null,
+      // While the script is missing, the name stays as read: clearing it would unlock sending, which erases the slot's script.
+      has || c.scriptName ? row('Name', missing ? el('span', null, c.scriptName)
+        : textEl(c.scriptName || '', v => commit(() => { s.code.scriptName = cutScriptName(v); }),
+          { maxlength: LUA().SCRIPT_NAME_LEN, class: 'w-name' }), 'Script name stored in the scene (up to 18 characters)') : null,
       has ? row('Size', el('span', { class: size > LUA().LIMIT ? 'warn' : null },
         size + ' of ' + LUA().LIMIT + ' bytes sent to the E16' + (c.fullScript ? ' (source: ' + LUA().utf8Length(c.fullScript) + ')' : ''))) : null,
       nAssign ? row('Assignments', el('span', null, nAssign + ' × --@assign'), 'Script parameters for encoders (turn type Script, script ID)') : null,
@@ -2306,15 +2315,16 @@
     }
     return { code, size, name: LUA().scriptName(fileName) };
   }
-  /* Load a script's source into the scene open in the editor. */
+  /* Load a script's source into the scene open in the editor. Returns whether it was loaded. */
   async function loadScriptText(source, fileName) {
-    if (!S.scene) { toast('Open a scene first, then load the script into it.', true); return; }
+    if (!S.scene) { toast('Open a scene first, then load the script into it.', true); return false; }
     const prep = prepareScript(source, fileName);
-    if (!prep) return;
+    if (!prep) return false;
     const old = S.scene.code || {};
-    if ((old.code || old.fullScript) && !(await askConfirm('Replace the script "' + (old.scriptName || '?') + '" with ' + fileName + '?', 'Replace'))) return;
+    if ((old.code || old.fullScript) && !(await askConfirm('Replace the script "' + (old.scriptName || '?') + '" with ' + fileName + '?', 'Replace'))) return false;
     commit(() => { S.scene.code = Object.assign({}, old, { code: prep.code, fullScript: source, scriptName: prep.name }); },
       'Script "' + prep.name + '" loaded (' + prep.size + ' bytes for the E16)');
+    return true;
   }
   async function removeScript() {
     const c = S.scene.code || {};
@@ -2327,6 +2337,7 @@
   function viewScript() { viewScriptDialog(S.scene.code || {}); }
   function viewScriptDialog(c, fileName) {
     const views = [['source', 'Source', c.fullScript], ['code', 'Sent to the E16', c.code]].filter(v => v[2]);
+    if (!views.length) { toast((fileName || 'The script') + ' is empty or could not be read', true); return; }
     const area = el('textarea', { class: 'diaglog scriptview', readonly: true, spellcheck: 'false' });
     const sel = el('select', { onchange: () => show(sel.value) },
       ...views.map(v => el('option', { value: v[0] }, v[1] + ' (' + LUA().utf8Length(v[2]) + ' bytes)')));
@@ -2482,7 +2493,7 @@
    * Compare the cached copy of every app file with the server's copy and offer a reload when they differ.
    * The revalidating request also refreshes the cache, so a normal reload then gets the new files.
    */
-  const APP_FILES = ['src/app.js', 'src/diag.js', 'src/model.js', 'src/sysex.js', 'src/library.js', 'src/help.js', 'src/style.css'];
+  const APP_FILES = ['src/app.js', 'src/diag.js', 'src/model.js', 'src/sysex.js', 'src/library.js', 'src/help.js', 'src/lua.js', 'src/style.css'];
   const UPDATE_RECHECK_MS = 5 * 60 * 1000;
   let lastUpdateCheck = 0;
   async function checkForUpdate() {
