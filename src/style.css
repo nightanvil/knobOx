@@ -34,6 +34,7 @@
     --text: #1c1c1e; --muted: #4e4e54; --accent: #1c1c1e; --accent-ink: #ffffff; --focus: #5b4bd6;
     --warn: #b86e00; --danger: #c62828; --used: #6f7fe6; --multi: #e7962f; --free: #e2e2e6; --sel: #1c1c1e;
     --knob: #2a2a2d; --shadow: 0 8px 24px rgba(0, 0, 0, .14);
+    --icon-invert: 1;   /* scene icons in the library: dark pixels */
     color-scheme: light;
   }
 }
@@ -42,6 +43,7 @@
   --text: #1c1c1e; --muted: #4e4e54; --accent: #1c1c1e; --accent-ink: #ffffff; --focus: #5b4bd6;
   --warn: #b86e00; --danger: #c62828; --used: #6f7fe6; --multi: #e7962f; --free: #e2e2e6; --sel: #1c1c1e;
   --knob: #2a2a2d; --shadow: 0 8px 24px rgba(0, 0, 0, .14);
+  --icon-invert: 1;   /* scene icons in the library: dark pixels */
   color-scheme: light;
 }
 * { box-sizing: border-box; }
@@ -150,6 +152,8 @@ input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--accent); }
 .librow.current .libslot, .librow.current .muted { color: color-mix(in srgb, var(--accent-ink) 78%, transparent); }
 .libslot { width: 20px; text-align: right; color: var(--muted); font-size: 12px; }
 .libcolor { width: 4px; height: 22px; border-radius: 2px; flex: none; }
+.libicon { width: 32px; height: 32px; flex: none; border-radius: 3px; background: var(--panel2); overflow: hidden; }
+.libicon canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; filter: invert(var(--icon-invert, 0)); }
 .libname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .libhint { margin: 10px 2px; max-width: 900px; }
 .libhint h3 { margin: 12px 0 2px; font-size: 13px; font-weight: 600; color: var(--text); }

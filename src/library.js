@@ -56,12 +56,12 @@
     const out = [];
     for await (const [name, h] of d.entries()) {
       if (h.kind !== 'file' || !EXT.test(name)) continue;
-      let title = '', color = null;
+      let title = '', color = null, icon = null;
       try {
         const s = JSON.parse(await (await h.getFile()).text());
-        title = s.title || ''; color = s.color;
+        title = s.title || ''; color = s.color; icon = Array.isArray(s.icon) ? s.icon : null;
       } catch (e) { /* unreadable file: still listed */ }
-      out.push({ name, handle: h, title, color });
+      out.push({ name, handle: h, title, color, icon });
     }
     return out.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
   }

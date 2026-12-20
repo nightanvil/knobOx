@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - Library: while a scene is open in the editor, a bar at the top shows it with a "Back to editor" button.
+- Library: each scene shows its icon in front of its name, on computer and on the device (from the data the lists already read, no extra transfer). The bar showing the open scene (editor and Library) shows it too. The icon follows the light or dark theme.
 
 ## [1.3.4] - 2026-12-20
 

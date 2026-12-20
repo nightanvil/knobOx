@@ -364,7 +364,7 @@
         bar.value = bar.max;
         status.textContent = 'Done: "' + S.scene.title + '" is now in slot ' + slot + '.' + (res.scriptBlockFailed ? ' ' + scriptBlockNote() : '');
         toast('Sent to E16 (slot ' + slot + ')' + (res.scriptBlockFailed ? ', checked by reading it back' : ''));
-        if (S.lib.slots) { S.lib.slots[slot - 1] = { slot, title: S.scene.title, color: S.scene.color, scriptName: (S.scene.code || {}).scriptName || '' }; fillSlots(); }
+        if (S.lib.slots) { S.lib.slots[slot - 1] = { slot, title: S.scene.title, color: S.scene.color, icon: S.scene.icon, scriptName: (S.scene.code || {}).scriptName || '' }; fillSlots(); }
         if (S.source && S.source.kind === 'device' && S.source.slot === slot) markSaved();
       } catch (e) {
         if (window.E16Diag) window.E16Diag.log('error', e);
@@ -831,7 +831,7 @@
       if (saveFirst && !(await saveSlot(slot, report))) { toast('Not deleted: slot ' + slot + ' was not saved.', true); return; }
       const empty = X().emptyScene(slot);
       await X().uploadScene(empty, slot, midi, report);
-      if (S.lib.slots) S.lib.slots[slot - 1] = { slot, title: empty.title, color: empty.color, scriptName: '' };
+      if (S.lib.slots) S.lib.slots[slot - 1] = { slot, title: empty.title, color: empty.color, icon: empty.icon, scriptName: '' };
       // This toast replaces the one from saveSlot, so repeat its script warning.
       const noScript = saveFirst && cur && cur.scriptName;
       toast('Slot ' + slot + ' deleted' + (noScript ? '. The saved copy does not contain the script "' + cur.scriptName + '".' : ''), !!noScript);
@@ -899,7 +899,7 @@
     if (!(await askConfirm('Send "' + label + '" to slot ' + slot + (cur ? ' (replaces "' + cur.title + '")' : '') + '?', 'Send'))) return;
     return deviceOp('Sending to slot ' + slot, async (midi, report) => {
       const res = await X().uploadScene(scene, slot, midi, report);
-      if (S.lib.slots) S.lib.slots[slot - 1] = { slot, title: scene.title, color: scene.color, scriptName: (scene.code || {}).scriptName || '' };
+      if (S.lib.slots) S.lib.slots[slot - 1] = { slot, title: scene.title, color: scene.color, icon: scene.icon, scriptName: (scene.code || {}).scriptName || '' };
       toast('Saved "' + scene.title + '" to E16 slot ' + slot + (res.scriptBlockFailed ? '. ' + scriptBlockNote() : ''), !!res.scriptBlockFailed);
       return true;
     });
@@ -947,6 +947,7 @@
         ondblclick: () => openFromFolder(f),
       },
       el('i', { class: 'libcolor', style: { background: M.colorCss(f.color) } }),
+      libIcon(f.icon),
       el('span', { class: 'libname' }, f.name.replace(/\.oxie16$/i, '')),
       iconBtn('edit', 'Open in the editor', { onclick: () => openFromFolder(f) }),
       iconBtn('copy', 'Clone this file in the scene folder', { 'aria-label': 'Clone ' + f.name, onclick: () => cloneFileDialog(f) }),
@@ -984,6 +985,7 @@
       },
       el('span', { class: 'libslot' }, s.slot),
       el('i', { class: 'libcolor', style: { background: M.colorCss(s.color) } }),
+      libIcon(s.icon),
       el('span', { class: 'libname' }, s.title, s.scriptName ? el('span', { class: 'muted' }, ' · ' + s.scriptName) : null),
       iconBtn('edit', 'Open in the editor', { disabled: S.lib.busy, onclick: () => openSlot(s.slot) }),
       iconBtn('save', S.lib.dir ? 'Save to the scene folder' : 'Download as .oxie16', { disabled: S.lib.busy, onclick: () => saveSlotToFolder(s.slot) }),
@@ -1076,6 +1078,7 @@
     const [tag, text] = sourceText();
     return [
       el('i', { class: 'libcolor', style: { background: M.colorCss(S.scene.color) } }),
+      libIcon(S.scene.icon),
       el('span', { class: 'srctag' }, tag),
       el('b', { class: 'srctitle' }, S.scene.title || '(untitled)'),
       el('span', { class: 'muted' }, text),
@@ -1084,6 +1087,20 @@
     ].filter(Boolean);
   }
 
+  /*
+   * A scene's 16×16 icon for the library lists, at 2×. The pixels are drawn light on a transparent canvas;
+   * the square behind them and their color in the light theme come from CSS (.libicon, --icon-invert),
+   * so the icon follows the theme without being redrawn.
+   */
+  function libIcon(icon) {
+    const c = el('canvas', { width: 16, height: 16 });
+    if (Array.isArray(icon) && icon.length >= 32) {
+      const g = c.getContext('2d');
+      g.fillStyle = '#fff';
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) if (M.iconGet(icon, x, y)) g.fillRect(x, y, 1, 1);
+    }
+    return el('span', { class: 'libicon', 'aria-hidden': 'true' }, c);
+  }
   // Icon buttons carry their label as tooltip and accessible name
   function setTip(b, text) { b.title = text; b.setAttribute('aria-label', text); }
   function renderTop() {

@@ -534,7 +534,7 @@
     } finally { sess.close(); }
   }
 
-  /* Titles and colors of all slots (the OXI App reads only the headers for its device list). */
+  /* Titles, colors and icons of all slots (the OXI App reads only the headers for its device list). */
   async function listScenes(ports, timeoutMs) {
     const sess = makeSession(ports, timeoutMs);
     const out = [];
@@ -542,7 +542,7 @@
       await sess.open();
       for (let w = 0; w < SLOTS; w++) {
         const h = decodeHeader(await fetchBlock(sess, CMD_HEADER, w, 0, 'slot ' + (w + 1)));
-        out.push({ slot: w + 1, title: h.title, color: h.color, scriptName: h.code.scriptName });
+        out.push({ slot: w + 1, title: h.title, color: h.color, icon: h.icon, scriptName: h.code.scriptName });
       }
     } finally { sess.close(); }
     return out;
