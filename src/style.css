@@ -383,7 +383,8 @@ dialog li { margin: 4px 0; }
 .diaglog { display: block; width: min(560px, 80vw); height: 40vh; box-sizing: border-box; font: 11px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre; overflow: auto; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
 
 .toast {
-  position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--panel2); border: 1px solid var(--line);
+  /* --console-h: height of the open Lua console (src/console.js), so toasts sit above it */
+  position: fixed; bottom: calc(18px + var(--console-h, 0px)); left: 50%; transform: translateX(-50%); background: var(--panel2); border: 1px solid var(--line);
   padding: 8px 14px; border-radius: 10px; box-shadow: var(--shadow); z-index: 60;
   max-width: min(640px, calc(100vw - 32px)); overflow-wrap: anywhere;
 }

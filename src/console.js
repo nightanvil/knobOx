@@ -67,9 +67,12 @@
     };
     document.addEventListener('mousemove', move); document.addEventListener('mouseup', up);
   }
-  /* Keep the page content scrollable above the panel. */
+  /* Keep the page content scrollable above the panel, and toasts visible above it. */
   function syncPadding() {
-    document.body.style.paddingBottom = C.open ? ui.panel.getBoundingClientRect().height + 'px' : '';
+    const h = C.open ? ui.panel.getBoundingClientRect().height + 'px' : '';
+    document.body.style.paddingBottom = h;
+    if (h) document.documentElement.style.setProperty('--console-h', h);
+    else document.documentElement.style.removeProperty('--console-h');
   }
 
   function setStatus(text, warn) {
