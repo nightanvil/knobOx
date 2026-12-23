@@ -52,6 +52,11 @@
     // Real message from an E16 (firmware 1.3.1): print("tick 1").
     const print = [0xF0, 0x00, 0x21, 0x5B, 0x02, 0x01, 0x09, 0x02, 0x6D, 0x74, 0x32, 0x00, 0x00, 0x00, 0x74, 0x69, 0x63, 0x6B, 0x20, 0x31, 0xF7];
     report('Lua debug detection', X.isLuaDebug(print) && !X.isLuaDebug(X.ACK));
+    const line = X.parseLuaDebug(print);
+    report('Lua debug message decodes', line && line.kind === 'print' && line.text === 'tick 1' && line.ms === 834157, JSON.stringify(line));
+    const long = 'Grüße – ' + 'x'.repeat(30);
+    const sys = X.parseLuaDebug([...print.slice(0, 7), 0x04, 1, 0, 0, 0, 0, ...X.pack7(Array.from(new TextEncoder().encode(long))), 0xF7]);
+    report('Lua debug message decodes UTF-8 over several 7-bit groups', sys && sys.kind === 'system' && sys.text === long && sys.ms === 1);
     const raw = X.splitSyx(await bytes('fixtures/device_read_calibration_slot3.syx'));
     let listener = null;
     const ports = {

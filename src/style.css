@@ -264,7 +264,7 @@ input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--accent); }
 
 .side {
   background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 0 12px 8px;
-  position: sticky; top: 64px; max-height: calc(100vh - 80px); overflow: auto;
+  position: sticky; top: 64px; max-height: calc(100vh - 80px - var(--console-h, 0px)); overflow: auto;
 }
 .side > .tabs { position: sticky; top: 0; z-index: 5; background: var(--panel); margin: 0 -12px 8px; padding: 6px 12px 0; }
 .sidepane { padding-bottom: 8px; }
@@ -389,7 +389,8 @@ dialog li { margin: 4px 0; }
 .diaglog { display: block; width: min(560px, 80vw); height: 40vh; box-sizing: border-box; font: 11px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre; overflow: auto; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
 
 .toast {
-  position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--panel2); border: 1px solid var(--line);
+  /* --console-h: height of the open Lua console (src/console.js), so toasts sit above it */
+  position: fixed; bottom: calc(18px + var(--console-h, 0px)); left: 50%; transform: translateX(-50%); background: var(--panel2); border: 1px solid var(--line);
   padding: 8px 14px; border-radius: 10px; box-shadow: var(--shadow); z-index: 60;
   max-width: min(640px, calc(100vw - 32px)); overflow-wrap: anywhere;
 }
@@ -445,3 +446,24 @@ body.noscroll { overflow: hidden; }
   .helpbody { padding: 4px 16px 40vh; }
   .helpsec td:first-child { white-space: normal; }
 }
+
+/* Lua console, docked at the bottom */
+.console {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; height: 32vh; max-height: calc(100vh - 80px);
+  display: flex; flex-direction: column; background: var(--panel); border-top: 1px solid var(--line);
+  box-shadow: var(--shadow);
+}
+.console[hidden] { display: none; }
+.congrip { height: 6px; cursor: ns-resize; flex: none; margin-top: -3px; }
+.conbar { display: flex; align-items: center; gap: 8px; padding: 2px 12px 6px; flex: none; }
+.conbar .grow { flex: 1; }
+.constatus.warn { color: var(--warn); }
+.conout {
+  flex: 1; overflow: auto; margin: 0 12px 10px; padding: 6px 8px; border-radius: var(--radius);
+  background: var(--bg); border: 1px solid var(--line);
+  font: 12.5px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.conout:focus-visible { outline: 2px solid var(--focus); }
+.conline .contime { color: var(--muted); user-select: none; }
+.conline.system, .conline.note { color: var(--muted); font-style: italic; }
+.conline.other, .conline.note.warn { color: var(--warn); }
