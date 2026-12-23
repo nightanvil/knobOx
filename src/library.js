@@ -121,6 +121,61 @@
     return out.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
   }
 
+  /*
+   * Lua scripts live in a "Scripts" folder next to "Scenes" (the OXI App's layout).
+   * listScripts returns null when the chosen folder has no "Scripts" folder, otherwise
+   * [{ name, handle, text }] of its .e16script / .e16script.txt / .lua files.
+   */
+  const SCRIPT_EXT = /\.(e16script(\.txt)?|lua)$/i;
+  async function scriptsDir(dir) {
+    try { return await dir.getDirectoryHandle('Scripts'); } catch (e) { return null; }
+  }
+  async function listScripts(dir) {
+    const d = await scriptsDir(dir);
+    if (!d) return null;
+    const out = [];
+    for await (const [name, h] of d.entries()) {
+      if (h.kind !== 'file' || !SCRIPT_EXT.test(name)) continue;
+      let text = '';
+      try { text = await (await h.getFile()).text(); } catch (e) { /* unreadable file: still listed */ }
+      out.push({ name, handle: h, text });
+    }
+    return out.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+  }
+  /* Delete <name> from the "Scripts" folder. Permanent: the API has no trash. */
+  async function removeScript(dir, name) {
+    const d = await scriptsDir(dir);
+    if (!d) throw new Error('No "Scripts" folder');
+    await d.removeEntry(name);
+  }
+
+  /*
+   * The script file for a script name in the "Scripts" folder next to "Scenes" (the OXI App's layout),
+   * or null. Matches <name>.e16script, .e16script.txt or .lua, case-insensitively; a longer file name
+   * also matches when the name stored on the E16 is its first 18 bytes (the header field is cut there)
+   * and no other file starts with them.
+   */
+  async function findScript(dir, scriptName) {
+    const want = String(scriptName || '').toLowerCase();
+    if (!want) return null;
+    let d;
+    try { d = await dir.getDirectoryHandle('Scripts'); } catch (e) { return null; }
+    const cut = new TextEncoder().encode(want).length >= 18;   // the name may be a cut longer file name
+    let best = null;
+    const prefixed = [];
+    for await (const [name, h] of d.entries()) {
+      if (h.kind !== 'file') continue;
+      const m = /^(.*?)(\.e16script(\.txt)?|\.lua)$/i.exec(name);
+      if (!m) continue;
+      const base = m[1].toLowerCase();
+      if (base === want) { best = { name, handle: h }; break; }
+      if (cut && base.startsWith(want)) prefixed.push({ name, handle: h });
+    }
+    // Several longer names starting with the cut name: which one the E16 runs is unknown, so none is taken.
+    if (!best && prefixed.length === 1) best = prefixed[0];
+    return best ? { name: best.name, text: await (await best.handle.getFile()).text() } : null;
+  }
+
   /* File name for a scene title, keeping it safe on all platforms. */
   function fileNameFor(title) {
     const base = String(title || 'scene').replace(/[\\/:*?"<>|]+/g, '_').trim() || 'scene';
@@ -149,5 +204,5 @@
     return { browser: 'this browser', steps: null };
   }
 
-  root.E16Library = { supported, pickFolder, storedFolder, forget, list, read, write, exists, save, remove, readFileAt, writeFileAt, removeFileAt, listJsonAt, fileNameFor, enableHint };
+  root.E16Library = { supported, pickFolder, storedFolder, forget, list, read, write, exists, save, remove, readFileAt, writeFileAt, removeFileAt, listJsonAt, findScript, listScripts, removeScript, fileNameFor, enableHint };
 })(window);

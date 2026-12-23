@@ -26,7 +26,7 @@
     settings: loadSettings(),
     view: 'library',      // 'library' | 'editor'
     fileHandle: null,     // set when the scene was opened from the scene folder
-    lib: { dir: null, pending: null, files: [], slots: null, busy: false, status: '' },
+    lib: { dir: null, pending: null, files: [], scripts: null, slots: null, busy: false, status: '' },  // scripts: null = no Scripts folder
     midi: null,           // { access, input, output }
     nav: { list: [], sel: 0, inFolder: false },  // user navigation templates; sel indexes [built-in, ...list]
     plib: { entries: [], sel: 0, at: 1, inFolder: false },  // page library: [{ file, entry }]
@@ -431,7 +431,7 @@
     }
     if (S.lib.dir) {
       const name = S.source && S.source.kind === 'device' ? L().fileNameFor(S.scene.title) : S.fileName;
-      const res = await saveToFolder(S.scene, name, S.source && S.source.scriptMissing, 'the scene in the editor');
+      const res = await saveToFolder(S.scene, name, scriptLocked(), 'the scene in the editor');
       if (!res) return;
       S.fileHandle = res.handle; S.fileName = name;
       S.source = Object.assign({}, S.source, { kind: S.source && S.source.kind === 'device' ? 'device' : 'folder', savedTo: name });
@@ -454,7 +454,7 @@
   async function renameAndSave(name) {
     const oldName = S.fileName, oldHandle = S.fileHandle;
     let res;
-    try { res = await saveToFolder(S.scene, name, !!(S.source && S.source.scriptMissing), 'the scene in the editor'); }
+    try { res = await saveToFolder(S.scene, name, scriptLocked(), 'the scene in the editor'); }
     catch (e) { toast('Could not write ' + name + ': ' + e.message + (onLinux() ? ' ' + FOLDER_FLATPAK : ''), true); return; }
     if (!res) return;
     S.fileHandle = res.handle; S.fileName = name;
@@ -485,7 +485,7 @@
     if (!name) return toast('No file name given', true);
     if (!/\.oxie16$/i.test(name)) name += '.oxie16';
     const text = JSON.stringify(S.scene);
-    const scriptMissing = S.source && S.source.scriptMissing;
+    const scriptMissing = scriptLocked();
     if (S.lib.dir) {
       let res;
       try { res = await saveToFolder(S.scene, name, scriptMissing, 'the scene in the editor'); }
@@ -552,6 +552,7 @@
       access.onstatechange = ev => {
         if (window.E16Diag) window.E16Diag.log('midi', 'statechange' + (ev && ev.port ? ': "' + ev.port.name + '" ' + ev.port.type + ' ' + ev.port.state + '/' + ev.port.connection : ''));
         updatePorts(); renderLibrary();
+        if (window.E16Console) window.E16Console.portsChanged();
       };
     }
     updatePorts();
@@ -605,6 +606,8 @@
     save: '<path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/>',
     send: '<path d="M12 15V4"/><path d="M7 9l5-5 5 5"/><path d="M5 20h14"/>',
     copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',
+    view: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+    load: '<path d="M3 12h11"/><path d="M10 8l4 4-4 4"/><path d="M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4"/>',
     trash: '<path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 13h10l1-13"/><path d="M9 7V4h6v3"/>',
   };
   function iconBtn(name, title, attrs) {
@@ -709,6 +712,11 @@
     await loadPagesFolder();
     try { S.lib.files = await L().list(S.lib.dir); }
     catch (e) { S.lib.files = []; toast('Could not read the folder: ' + e.message + (onLinux() ? ' ' + FOLDER_FLATPAK : ''), true); }
+    try {
+      const list = await L().listScripts(S.lib.dir);
+      // The upload size is computed once here, not on every render.
+      S.lib.scripts = list && list.map(f => Object.assign(f, { size: LUA().utf8Length(LUA().strip(f.text)) }));
+    } catch (e) { S.lib.scripts = null; }
     renderLibrary();
   }
   async function pickFolder() {
@@ -752,15 +760,42 @@
     if (!(await confirmDiscard())) return;
     return deviceOp('Reading slot ' + slot, async (midi, report) => {
       const scene = await readSlot(slot, report);
+      const found = scene.scriptMissing ? await scriptFromFolder(scene) : null;
+      const missing = !!scene.scriptMissing && !found;
       S.page = 0;
       loadText(JSON.stringify(scene), L().fileNameFor(scene.title), null, false, null,
         { kind: 'device', slot, scriptMissing: !!scene.scriptMissing });
-      toast(scene.scriptMissing ? scriptMissingText(scene) : 'Loaded "' + scene.title + '" from E16 slot ' + slot, scene.scriptMissing);
+      toast(missing ? scriptMissingText(scene)
+        : 'Loaded "' + scene.title + '" from E16 slot ' + slot + (found ? ', script from Scripts/' + found : ''), missing);
     });
+  }
+  /*
+   * The E16 cannot send a script back. If the scene folder has a "Scripts" folder (the OXI App's layout),
+   * the script file with the scene's script name is loaded into the scene instead.
+   * Returns the file name, or null. The file may differ from what is on the device.
+   */
+  async function scriptFromFolder(scene) {
+    if (!S.lib.dir || !scene.code || !scene.code.scriptName) return null;
+    let f = null;
+    try { f = await L().findScript(S.lib.dir, scene.code.scriptName); } catch (e) { return null; }
+    if (!f) return null;
+    const code = LUA().strip(f.text);
+    if (!code || LUA().utf8Length(code) > LUA().LIMIT) return null;
+    scene.code.code = code;
+    scene.code.fullScript = f.text;
+    if (window.E16Diag) window.E16Diag.log('app', 'Script "' + scene.code.scriptName + '" loaded from Scripts/' + f.name);
+    return f.name;
+  }
+  /* Whether the scene folder's file `name` holds a script named `scriptName`. */
+  async function fileHasScript(name, scriptName) {
+    const f = S.lib.files.find(x => x.name.toLowerCase() === name.toLowerCase());
+    if (!f) return false;
+    try { const c = JSON.parse(await L().read(f.handle)).code; return !!(c && c.code && c.scriptName === scriptName); }
+    catch (e) { return false; }
   }
   function scriptMissingText(scene) {
     return '"' + scene.title + '" uses the script "' + scene.code.scriptName + '", which cannot be read from the E16 yet. ' +
-      'Pages and settings were loaded; the script itself is missing, so this copy cannot be sent back.';
+      'Pages and settings were loaded. To send this scene back, load the script from a file (Scene tab, Script) or remove it there.';
   }
 
   /*
@@ -799,9 +834,11 @@
       toast(scene.scriptMissing ? scriptMissingText(scene) : 'Downloaded slot ' + slot + ' as ' + name, scene.scriptMissing);
       return true;
     }
-    const res = await saveToFolder(scene, name, scene.scriptMissing, 'slot ' + slot);
+    // An existing file with the same script keeps its copy (saveToFolder); Scripts/ is used otherwise.
+    const found = scene.scriptMissing && !(await fileHasScript(name, scene.code.scriptName)) ? await scriptFromFolder(scene) : null;
+    const res = await saveToFolder(scene, name, !!scene.scriptMissing && !found, 'slot ' + slot);
     if (!res) return false;
-    toast('Saved slot ' + slot + ' as ' + name + res.note, res.warn);
+    toast('Saved slot ' + slot + ' as ' + name + res.note + (found ? ' (script from Scripts/' + found + ')' : ''), res.warn);
     await refreshFolder();
     return true;
   }
@@ -936,21 +973,37 @@
       el('button', { class: 'btn primary', onclick: pickFolder }, 'Open "' + S.lib.pending.name + '"'),
       el('p', { class: 'muted' }, 'The folder is remembered, but after a browser restart the browser asks once for access. '
         + 'If it offers "Allow on every visit", choose that and this step is skipped from then on.')));
-    else if (!S.lib.dir) files.replaceChildren(el('p', { class: 'muted pad' }, 'Choose the folder that holds your .oxie16 files, e.g. the OXI App storage folder. A "Scenes" subfolder is used automatically.'),
-      ...flatpakNote());
-    else if (!S.lib.files.length) files.replaceChildren(el('p', { class: 'muted pad' }, 'No .oxie16 files in this folder.'),
+    else if (!S.lib.dir) files.replaceChildren(el('p', { class: 'muted pad' }, 'Choose the folder that holds your .oxie16 files, e.g. the OXI App storage folder. '
+      + 'Its "Scenes" and "Scripts" subfolders are used automatically.'),
       ...flatpakNote());
     else {
-      files.replaceChildren(...S.lib.files.map(f => el('div', {
-        class: 'librow' + (S.fileHandle && S.fileName === f.name ? ' current' : ''), draggable: 'true',
-        ondragstart: e => { e.dataTransfer.setData('text/x-e16-file', f.name); e.dataTransfer.effectAllowed = 'copy'; },
-        ondblclick: () => openFromFolder(f),
-      },
-      el('i', { class: 'libcolor', style: { background: M.colorCss(f.color) } }),
-      el('span', { class: 'libname' }, f.name.replace(/\.oxie16$/i, '')),
-      iconBtn('edit', 'Open in the editor', { onclick: () => openFromFolder(f) }),
-      iconBtn('copy', 'Clone this file in the scene folder', { 'aria-label': 'Clone ' + f.name, onclick: () => cloneFileDialog(f) }),
-      iconBtn('trash', 'Delete this file from the scene folder', { class: 'danger', 'aria-label': 'Delete ' + f.name, onclick: () => deleteFileDialog(f) }))));
+      const withScripts = S.lib.scripts !== null;
+      const sceneRows = S.lib.files.map(f => {
+        const r = el('div', {
+          class: 'librow' + (S.fileHandle && S.fileName === f.name ? ' current' : ''), draggable: 'true',
+          ondragstart: e => { e.dataTransfer.setData('text/x-e16-file', f.name); e.dataTransfer.effectAllowed = 'copy'; },
+          ondblclick: () => openFromFolder(f),
+          // Drop target for scripts: put the script into this scene file.
+          ondragover: e => { if (e.dataTransfer.types.includes('text/x-e16-script')) { e.preventDefault(); r.classList.add('dropping'); } },
+          ondragleave: () => r.classList.remove('dropping'),
+          ondrop: e => {
+            r.classList.remove('dropping');
+            const name = e.dataTransfer.getData('text/x-e16-script');
+            if (name) { e.preventDefault(); e.stopPropagation(); scriptIntoFile(name, f); }
+          },
+        },
+        el('i', { class: 'libcolor', style: { background: M.colorCss(f.color) } }),
+        el('span', { class: 'libname' }, f.name.replace(/\.oxie16$/i, '')),
+        iconBtn('edit', 'Open in the editor', { onclick: () => openFromFolder(f) }),
+        iconBtn('copy', 'Clone this file in the scene folder', { 'aria-label': 'Clone ' + f.name, onclick: () => cloneFileDialog(f) }),
+        iconBtn('trash', 'Delete this file from the scene folder', { class: 'danger', 'aria-label': 'Delete ' + f.name, onclick: () => deleteFileDialog(f) }));
+        return r;
+      });
+      files.replaceChildren(...[
+        withScripts ? el('div', { class: 'libgroup' }, 'Scenes', el('span', { class: 'muted' }, String(S.lib.files.length))) : null,
+        ...(sceneRows.length ? sceneRows : [el('p', { class: 'muted pad' }, 'No .oxie16 files in this folder.'), ...flatpakNote()]),
+        ...(withScripts ? scriptRows() : []),
+      ].filter(Boolean));
     }
     // Drop target for device slots → save to folder.
     files.ondragover = e => { if (e.dataTransfer.types.includes('text/x-e16-slot')) { e.preventDefault(); files.classList.add('dropping'); } };
@@ -991,6 +1044,68 @@
       iconBtn('trash', 'Delete this scene from the E16 (the slot becomes empty)', { class: 'danger', disabled: S.lib.busy, 'aria-label': 'Delete slot ' + s.slot, onclick: () => deleteSlotDialog(s.slot) }));
       return r;
     }));
+  }
+
+  /* The "Scripts" folder next to "Scenes": view, load into the open scene, drag onto a scene file, delete. */
+  function scriptRows() {
+    const head = el('div', { class: 'libgroup' }, 'Scripts', el('span', { class: 'muted' }, String(S.lib.scripts.length)));
+    if (!S.lib.scripts.length) return [head, el('p', { class: 'muted pad' }, 'No .e16script or .lua files in the "Scripts" folder.')];
+    return [head, ...S.lib.scripts.map(sf => {
+      const big = sf.size > LUA().LIMIT;
+      return el('div', {
+        class: 'librow', draggable: 'true', title: 'Drag onto a scene file to put the script into it',
+        ondragstart: e => { e.dataTransfer.setData('text/x-e16-script', sf.name); e.dataTransfer.effectAllowed = 'copy'; },
+        ondblclick: () => viewScriptFile(sf),
+      },
+      el('i', { class: 'libcolor libscript' }),
+      el('span', { class: 'libname' }, sf.name.replace(/\.(e16script(\.txt)?|lua)$/i, ''),
+        el('span', { class: big ? 'warn' : 'muted' }, ' · ' + sf.size + ' bytes' + (big ? ', too large for the E16' : ''))),
+      iconBtn('view', 'View the script', { 'aria-label': 'View ' + sf.name, onclick: () => viewScriptFile(sf) }),
+      S.scene ? iconBtn('load', 'Load into the scene open in the editor ("' + S.scene.title + '")', { 'aria-label': 'Load ' + sf.name + ' into the open scene', onclick: () => loadScriptText(sf.text, sf.name) }) : null,
+      iconBtn('trash', 'Delete this file from the "Scripts" folder', { class: 'danger', 'aria-label': 'Delete ' + sf.name, onclick: () => deleteScriptDialog(sf) }));
+    })];
+  }
+  function viewScriptFile(sf) {
+    viewScriptDialog({ scriptName: LUA().scriptName(sf.name), fullScript: sf.text, code: LUA().strip(sf.text) }, sf.name);
+  }
+  /* Put a script from the "Scripts" folder into a scene file. The open scene is changed in the editor instead. */
+  async function scriptIntoFile(scriptFile, f) {
+    const sf = (S.lib.scripts || []).find(x => x.name === scriptFile);
+    if (!sf) return;
+    if (S.scene && S.fileHandle && S.fileName === f.name) {
+      if (await loadScriptText(sf.text, sf.name)) toast('Loaded ' + sf.name + ' into the open scene ' + f.name + '. Save it to write the file.');
+      return;
+    }
+    const prep = prepareScript(sf.text, sf.name);
+    if (!prep) return;
+    let scene;
+    try { scene = JSON.parse(await L().read(f.handle)); }
+    catch (e) { toast('Could not read ' + f.name + ': ' + e.message, true); return; }
+    const old = scene.code || {};
+    const had = old.code || old.fullScript;
+    if (!(await askConfirm(had ? 'Replace the script "' + (old.scriptName || '?') + '" in ' + f.name + ' with ' + sf.name + '?'
+      : 'Put the script ' + sf.name + ' into ' + f.name + '?', had ? 'Replace' : 'Add'))) return;
+    scene.code = Object.assign({}, old, { code: prep.code, fullScript: sf.text, scriptName: prep.name });
+    try { await L().write(f.handle, JSON.stringify(scene)); }
+    catch (e) { toast('Could not write ' + f.name + ': ' + e.message + (onLinux() ? ' ' + FOLDER_FLATPAK : ''), true); return; }
+    toast('Script "' + prep.name + '" put into ' + f.name + ' (' + prep.size + ' bytes for the E16)');
+    await refreshFolder();
+  }
+  function deleteScriptDialog(sf) {
+    const close = () => $('#dlg').close();
+    showDialog([
+      el('h2', null, 'Delete "' + sf.name + '"?'),
+      el('p', null, 'The file is removed from the "Scripts" folder in "' + S.lib.dir.name + '". It does not go to the trash and cannot be undone. Scenes that contain the script keep their copy.'),
+      el('div', { class: 'dlgactions' },
+        el('button', { class: 'btn danger', type: 'button', onclick: async () => {
+          close();
+          try { await L().removeScript(S.lib.dir, sf.name); }
+          catch (e) { toast('Could not delete ' + sf.name + ': ' + e.message + (onLinux() ? ' ' + FOLDER_FLATPAK : ''), true); return; }
+          toast('Deleted ' + sf.name);
+          await refreshFolder();
+        } }, 'Delete file'),
+        el('button', { class: 'btn', type: 'button', onclick: close }, 'Cancel')),
+    ], true);
   }
 
   function showView(v) {
@@ -1080,7 +1195,7 @@
       el('b', { class: 'srctitle' }, S.scene.title || '(untitled)'),
       el('span', { class: 'muted' }, text),
       S.dirty ? el('span', { class: 'badge warn' }, 'unsaved changes') : null,
-      S.source && S.source.scriptMissing ? el('span', { class: 'badge warn', title: 'The script cannot be read from the E16 yet' }, 'script not loaded') : null,
+      scriptLocked() ? el('span', { class: 'badge warn', title: 'The script cannot be read from the E16 yet' }, 'script not loaded') : null,
     ].filter(Boolean);
   }
 
@@ -1093,8 +1208,8 @@
       : S.lib.dir ? 'into the scene folder (Ctrl+S)' : 'download as .oxie16 (Ctrl+S)'));
     $('#btnSaveAs').disabled = !has;
     setTip($('#btnSaveAs'), 'Save as …: ' + (S.lib.dir ? 'into the scene folder under a new name' : 'under a new name') + ' (Ctrl+Shift+S)');
-    $('#btnSaveDevice').disabled = !has || !!src.scriptMissing;
-    setTip($('#btnSaveDevice'), 'Save to E16 …: ' + (src.scriptMissing ? 'disabled, the script of this scene could not be read from the E16'
+    $('#btnSaveDevice').disabled = !has || scriptLocked();
+    setTip($('#btnSaveDevice'), 'Save to E16 …: ' + (scriptLocked() ? 'disabled, the script of this scene could not be read from the E16. Load it from a file or remove it (Scene tab, Script)'
       : src.kind === 'device' ? 'choose a slot (slot ' + src.slot + ' preselected) and send the scene' : 'choose a slot and send the scene'));
     $('#btnClose').disabled = !has;
     setTip($('#btnLibrary'), S.view === 'library' && S.scene ? 'Back to editor' : 'Library');
@@ -2136,12 +2251,107 @@
       extraKeys(s, known));
 
     const icon = el('fieldset', null, el('legend', null, 'Icon (16×16)'), iconEditor(s));
-    const code = s.code ? el('fieldset', null, el('legend', null, 'Script'),
-      row('scriptName', el('code', null, s.code.scriptName || '–')),
-      row('code', el('span', null, (s.code.code || '').length + ' characters')),
-      row('fullScript', el('span', null, (s.code.fullScript || '').length + ' characters')),
-      el('p', { class: 'muted' }, 'Scripts are kept unchanged.')) : null;
-    pane.replaceChildren(el('div', { class: 'scenecols' }, el('div', null, general, icon, code), el('div', null, raw)));
+    pane.replaceChildren(el('div', { class: 'scenecols' }, el('div', null, general, icon, scriptSection(s)), el('div', null, raw)));
+  }
+
+  // ---------- scene script (Lua) ----------
+  /*
+   * A scene carries one Lua script: code.fullScript is the source as written (kept in the file),
+   * code.code is what is sent to the E16 (for scripts loaded here: the source without comments,
+   * --@assign lines and indentation, see src/lua.js), code.scriptName is shown on the device.
+   */
+  const LUA = () => window.E16Lua;
+  /*
+   * The scene came from the E16 without its script (it cannot be read back) and still names one:
+   * sending it would erase the script on the device. Derived from the scene, so undo/redo keep it right.
+   */
+  function scriptLocked() {
+    const c = S.scene && S.scene.code;
+    return !!(S.source && S.source.scriptMissing && c && c.scriptName && !c.code);
+  }
+  function scriptSection(s) {
+    const c = s.code || {};
+    const has = !!(c.code || c.fullScript);
+    const missing = scriptLocked();
+    const size = LUA().utf8Length(c.code);
+    const nAssign = LUA().assigns(c.fullScript).length;
+    const fileIn = el('input', { type: 'file', accept: '.e16script,.lua,.txt', hidden: true,
+      onchange: e => { const f = e.target.files[0]; e.target.value = ''; if (f) loadScriptFile(f); } });
+    return el('fieldset', null, el('legend', null, 'Script'),
+      // While the script is missing, the name stays as read: clearing it would unlock sending, which erases the slot's script.
+      has || c.scriptName ? row('Name', missing ? el('span', null, c.scriptName)
+        : textEl(c.scriptName || '', v => commit(() => { s.code.scriptName = cutScriptName(v); }),
+          { maxlength: LUA().SCRIPT_NAME_LEN, class: 'w-name' }), 'Script name stored in the scene (up to 18 characters)') : null,
+      has ? row('Size', el('span', { class: size > LUA().LIMIT ? 'warn' : null },
+        size + ' of ' + LUA().LIMIT + ' bytes sent to the E16' + (c.fullScript ? ' (source: ' + LUA().utf8Length(c.fullScript) + ')' : ''))) : null,
+      nAssign ? row('Assignments', el('span', null, nAssign + ' × --@assign'), 'Script parameters for encoders (turn type Script, script ID)') : null,
+      missing && !has ? fieldHint('The script "' + c.scriptName + '" cannot be read from the E16. Load it from a file to send this scene, or remove it to send the scene without a script.', true) : null,
+      !has && !missing ? el('p', { class: 'muted' }, 'No script. Load a .e16script or .lua file to add one.') : null,
+      fileIn,
+      btnRow(
+        actBtn(has ? 'Replace …' : 'Load from file …', () => fileIn.click(), { title: 'Load a .e16script or .lua file into this scene' }),
+        has ? actBtn('View', viewScript) : null,
+        has || c.scriptName ? actBtn('Remove', removeScript, { title: 'Remove the script from this scene' }) : null),
+      fieldHint('For the upload, comments (including --@assign lines) and indentation are removed; the scene file keeps the full source.'));
+  }
+  function cutScriptName(v) {
+    let n = String(v || '');
+    while (LUA().utf8Length(n) > LUA().SCRIPT_NAME_LEN) n = n.slice(0, -1);
+    return n;
+  }
+  function loadScriptFile(file) {
+    const r = new FileReader();
+    r.onload = () => loadScriptText(String(r.result), file.name);
+    r.onerror = () => toast('Could not read ' + file.name, true);
+    r.readAsText(file);
+  }
+  /* Strip a script for the upload and check its size. Returns { code, size, name } or null (after a toast). */
+  function prepareScript(source, fileName) {
+    const code = LUA().strip(source);
+    const size = LUA().utf8Length(code);
+    if (!code) { toast(fileName + ': no Lua code found', true); return null; }
+    if (size > LUA().LIMIT) {
+      toast(fileName + ': ' + size + ' bytes without comments, the E16 takes at most ' + LUA().LIMIT + '.', true);
+      return null;
+    }
+    return { code, size, name: LUA().scriptName(fileName) };
+  }
+  /* Load a script's source into the scene open in the editor. Returns whether it was loaded. */
+  async function loadScriptText(source, fileName) {
+    if (!S.scene) { toast('Open a scene first, then load the script into it.', true); return false; }
+    const prep = prepareScript(source, fileName);
+    if (!prep) return false;
+    const old = S.scene.code || {};
+    if ((old.code || old.fullScript) && !(await askConfirm('Replace the script "' + (old.scriptName || '?') + '" with ' + fileName + '?', 'Replace'))) return false;
+    commit(() => { S.scene.code = Object.assign({}, old, { code: prep.code, fullScript: source, scriptName: prep.name }); },
+      'Script "' + prep.name + '" loaded (' + prep.size + ' bytes for the E16)');
+    return true;
+  }
+  async function removeScript() {
+    const c = S.scene.code || {};
+    const missing = scriptLocked();
+    const msg = 'Remove the script "' + (c.scriptName || '') + '" from this scene?'
+      + (missing || (S.source && S.source.kind === 'device') ? '\n\nSending the scene to the E16 then erases the script in that slot.' : '');
+    if (!(await askConfirm(msg, 'Remove'))) return;
+    commit(() => { S.scene.code = { code: '', fullScript: '', scriptName: '' }; }, 'Script removed');
+  }
+  function viewScript() { viewScriptDialog(S.scene.code || {}); }
+  function viewScriptDialog(c, fileName) {
+    const views = [['source', 'Source', c.fullScript], ['code', 'Sent to the E16', c.code]].filter(v => v[2]);
+    if (!views.length) { toast((fileName || 'The script') + ' is empty or could not be read', true); return; }
+    const area = el('textarea', { class: 'diaglog scriptview', readonly: true, spellcheck: 'false' });
+    const sel = el('select', { onchange: () => show(sel.value) },
+      ...views.map(v => el('option', { value: v[0] }, v[1] + ' (' + LUA().utf8Length(v[2]) + ' bytes)')));
+    function show(k) { area.value = (views.find(v => v[0] === k) || views[0])[2]; area.scrollTop = 0; }
+    show(views[0][0]);
+    const base = (c.scriptName || 'script').replace(/[\\/:*?"<>|]/g, '_');
+    showDialog([
+      el('h2', null, fileName ? fileName : 'Script "' + (c.scriptName || '') + '"'),
+      views.length > 1 ? row('Show', sel) : el('p', { class: 'muted' }, views[0][1]),
+      area,
+      el('div', { class: 'dlgactions' },
+        actBtn('Save as file', () => downloadText(base + (sel.value === 'code' ? '.min.lua' : '.e16script'), area.value))),
+    ]);
   }
 
   function iconEditor(s) {
@@ -2310,7 +2520,7 @@
    * Compare the cached copy of every app file with the server's copy and offer a reload when they differ.
    * The revalidating request also refreshes the cache, so a normal reload then gets the new files.
    */
-  const APP_FILES = ['src/app.js', 'src/diag.js', 'src/model.js', 'src/sysex.js', 'src/library.js', 'src/help.js', 'src/style.css'];
+  const APP_FILES = ['src/app.js', 'src/diag.js', 'src/model.js', 'src/sysex.js', 'src/library.js', 'src/help.js', 'src/lua.js', 'src/console.js', 'src/style.css'];
   const UPDATE_RECHECK_MS = 5 * 60 * 1000;
   let lastUpdateCheck = 0;
   async function checkForUpdate() {
@@ -2352,6 +2562,10 @@
     initTheme();
     // Guarded: a cached index.html from before the help existed has no Help button.
     if ($('#btnHelp')) $('#btnHelp').addEventListener('click', () => openHelp());
+    if (window.E16Console) {
+      window.E16Console.init({ connect: connectMidi });
+      $('#btnConsole').addEventListener('click', () => window.E16Console.toggle());
+    }
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && helpEl && !helpEl.hidden) { e.preventDefault(); closeHelp(); } });
     $('#selAll').addEventListener('click', () => { S.sel = new Set([...Array(16).keys()]); render(); });
     $('#selNone').addEventListener('click', () => { S.sel = new Set(); render(); });
@@ -2368,6 +2582,12 @@
       if (!e.dataTransfer.files.length) return;
       e.preventDefault();
       const file = e.dataTransfer.files[0];  // the drop data is gone once the handler yields
+      // A Lua script goes into the scene in the editor instead of replacing it.
+      if (/\.(e16script|lua)(\.txt)?$/i.test(file.name)) {
+        if (!S.scene) { toast('Open a scene first, then drop the script onto it.', true); return; }
+        loadScriptFile(file);
+        return;
+      }
       if (!(await confirmDiscard())) return;
       openFile(file);
     });

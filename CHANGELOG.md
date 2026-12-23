@@ -10,6 +10,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Library: while a scene is open in the editor, a bar at the top shows it with a "Back to editor" button.
 - Scene tab, Icon: Center moves the drawing to the middle; arrow buttons shift the icon by one pixel left, right, up or down (pixels pushed over an edge come back on the other side); Flip mirrors it left-right or top-bottom; Rotate turns it by 90° either way.
 - Scene tab, Icon: a preview next to the grid shows the icon light on black, as on the E16's display, updated while drawing.
+- Scene tab, Script: load a Lua script (`.e16script`, `.lua`) from a file into the scene, view its source and the part sent to the E16, and remove it. A script file dropped onto the editor is loaded into the open scene. For the upload, comments (including the `--@assign` directives) and indentation are removed (`src/lua.js`); the result compiles to the same Lua code. The scene file keeps the full source in `code.fullScript`, the upload text in `code.code`, as the OXI App does. Scripts over 8000 bytes (the limit in the E16 manual) are refused.
+- A scene read from the E16 whose script cannot be read back can be sent again after its script is loaded from a file, or after the script is removed.
+- Reading a scene from the E16 (open or save to the folder) loads its script from the `Scripts` folder next to `Scenes` (the OXI App's layout) when a file with the script name exists (`.e16script`, `.e16script.txt`, `.lua`).
+- Library, On computer: when the chosen folder has a `Scripts` subfolder (the OXI App's layout), its scripts are listed below the scenes with their upload size. A script can be viewed, loaded into the open scene, dragged onto a scene file to put it into that file, or deleted.
+- Lua console (button in the top bar): a panel at the bottom that shows what the scripts on the E16 print, with timestamps; clear, copy and save as a text file. It switches the E16's Lua output on while open and off when closed (`docs/PROTOCOL.md`, "Lua debug output").
 
 ## [1.3.4] - 2026-12-20
 
