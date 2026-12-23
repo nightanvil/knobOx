@@ -39,6 +39,7 @@
   <tr><td>Close</td><td>Closes the scene and goes back to the Library.</td></tr>
   <tr><td>Undo / Redo</td><td><kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd>. Every change can be undone.</td></tr>
   <tr><td>Theme</td><td>Follow the system, dark or light.</td></tr>
+  <tr><td>Lua console</td><td>Opens a panel at the bottom with what the scripts on the E16 print (<code>print(...)</code>), like the OXI App's Lua Debug page. It stays open in the Library and the editor; drag its top edge to resize. The E16 sends its output only while the console is open, and timestamps each line (hover a line for the E16's time since power-on). When a script prints faster than the E16 can send, it drops lines and says so. Clear, Copy and Save work on all lines shown (the last 5000).</td></tr>
   <tr><td>Help</td><td>This page.</td></tr>
 </table>
 <p>The bar above the editor always shows which scene you are editing and where it comes from: a file, the scene folder or an E16 slot. Nothing is overwritten without asking first.</p>`,
@@ -52,6 +53,7 @@
   <li>If the folder has a <code>Scenes</code> subfolder (like the OXI App's storage folder), that subfolder is used. So you can point knobOx at the same folder as the OXI App.</li>
   <li><b>New scene</b> creates an empty scene, as in an unused E16 slot (pages "P. 1" to "P.12", page n on MIDI channel n). Enter a name (up to 7 characters); <kbd>Ctrl</kbd>+<kbd>S</kbd> saves it into the folder as <code>&lt;name&gt;.oxie16</code>, without a folder it is downloaded.</li>
   <li>Each file has three buttons: <b>open</b> (pencil), <b>clone</b> (copies the file under a new name, <code>&lt;name&gt;_clone</code> by default) and <b>delete</b> (trash). Deleting is permanent, there is no trash bin.</li>
+  <li>If the folder also has a <code>Scripts</code> subfolder (the OXI App's layout), its Lua scripts (<code>.e16script</code>, <code>.lua</code>) are listed below the scenes, with the size they take on the E16 (without comments). Per script: <b>view</b> (eye), <b>load</b> into the scene open in the editor (arrow, only while a scene is open) and <b>delete</b>. <b>Drag a script onto a scene file</b> to put it into that file (it asks first; for the scene open in the editor, the script is loaded there and you save as usual).</li>
 </ul>
 <h3>On device</h3>
 <ul>
@@ -167,9 +169,9 @@
       html: `
 <ul>
   <li><b>Name</b> (up to 7 characters, as shown on the E16) and <b>color</b> of the scene.</li>
-  <li><b>Icon:</b> draw the 16×16 scene icon with the mouse. Clear and Invert help. The icon goes to the E16 with the scene.</li>
+  <li><b>Icon:</b> draw the 16×16 scene icon with the mouse; next to it a preview shows it light on black, as on the E16. Clear and Invert help; Center moves the drawing to the middle. The arrows shift it by one pixel (pixels pushed over an edge come back on the other side), Flip mirrors it left-right or top-bottom, Rotate turns it by 90°. The icon goes to the E16 with the scene.</li>
   <li><b>Other scene fields:</b> all other settings as raw values, e.g. what is sent when the scene is loaded.</li>
-  <li><b>Script:</b> Lua scripts are kept and sent unchanged, but not edited.</li>
+  <li><b>Script:</b> the scene's Lua script. <b>Load from file</b> (or drop a <code>.e16script</code>/<code>.lua</code> file onto the editor) adds or replaces it, <b>View</b> shows the source and what is sent to the E16, <b>Remove</b> takes it out of the scene (sending the scene then erases the script in that slot). For the upload, comments including the <code>--@assign</code> lines and indentation are removed; the scene file keeps the full source. The E16 takes up to 8000 bytes. Scripts from the OXI App are kept and sent unchanged. Scripts cannot be read back from the E16. When a scene is downloaded from the device, knobOx looks for its script in the <code>Scripts</code> folder next to <code>Scenes</code> in your scene folder (the OXI App's layout, file <code>&lt;script name&gt;.e16script</code>) and loads it; make sure that file is the version on the E16. Without such a file, the scene can only be sent again after its script is loaded from a file or removed. Wire encoders to the script with turn or push type Script and the script ID from <code>--@assign id=…</code>.</li>
 </ul>`,
     },
     {

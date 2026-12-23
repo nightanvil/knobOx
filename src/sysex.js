@@ -550,9 +550,25 @@
 
   function hex(b) { return Array.from(b).map(x => x.toString(16).padStart(2, '0')).join(' '); }
 
+  // ---------- Lua debug output (docs/PROTOCOL.md) ----------
+  const LUA_ON = [...OXI, 0x09, 0x01, 0xF7], LUA_OFF = [...OXI, 0x09, 0x00, 0xF7];
+  const LUA_TYPES = { 2: 'print', 4: 'system' };
+  /* { type, kind, ms, text } for a Lua debug message, otherwise null. */
+  function parseLuaDebug(m) {
+    if (!isLuaDebug(m) || m.length < 14 || m[m.length - 1] !== 0xF7) return null;
+    let ms = 0;
+    for (let i = 0; i < 5; i++) ms += m[8 + i] * 2 ** (7 * i);
+    const bytes = Uint8Array.from(unpack7(Array.from(m.slice(13, -1))));
+    let end = bytes.length;
+    while (end > 0 && bytes[end - 1] === 0) end--;
+    const text = new TextDecoder('utf-8').decode(bytes.subarray(0, end));
+    return { type: m[7], kind: LUA_TYPES[m[7]] || 'type ' + m[7], ms, text };
+  }
+
   const api = {
     SLOTS, stm32Crc, pack7, unpack7, encodeScene, decodeScene, checkScene, parseResponse, request,
     toSyx, splitSyx, emptyScene, midiAccess, findPorts, portList, sendScene, uploadScene, verifyBlocks, readScene, listScenes, isAck, isLuaDebug, ACK,
+    LUA_ON, LUA_OFF, parseLuaDebug,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.E16Sysex = api;

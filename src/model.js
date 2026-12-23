@@ -381,6 +381,67 @@
     const i = y * 2 + (x >> 3), m = 1 << (7 - (x & 7));
     icon[i] = on ? (icon[i] | m) : (icon[i] & ~m);
   }
+  /*
+   * The icon moved by dx pixels to the right and dy pixels down (negative: left, up), as a new array.
+   * Pixels that leave one edge come back at the opposite edge, so nothing is lost.
+   */
+  function iconShift(icon, dx, dy) {
+    const sx = ((dx % 16) + 16) % 16, sy = ((dy % 16) + 16) % 16;
+    const out = icon.slice();
+    for (let y = 0; y < 16; y++) {
+      const src = (y - sy + 16) % 16;
+      const row = (icon[src * 2] << 8) | icon[src * 2 + 1];
+      const r = ((row >>> sx) | (row << (16 - sx))) & 0xFFFF;   // rotate right by sx
+      out[y * 2] = r >> 8;
+      out[y * 2 + 1] = r & 0xFF;
+    }
+    return out;
+  }
+  /* The icon as a new array with every pixel taken from from(x, y) -> [srcX, srcY]. */
+  function iconMap(icon, from) {
+    const out = icon.slice();
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const [sx, sy] = from(x, y);
+      iconSet(out, x, y, iconGet(icon, sx, sy));
+    }
+    return out;
+  }
+  /* Mirrored left-right (horizontal) or top-bottom, as a new array. */
+  function iconFlip(icon, horizontal) {
+    return iconMap(icon, horizontal ? (x, y) => [15 - x, y] : (x, y) => [x, 15 - y]);
+  }
+  /* Turned by 90 degrees, clockwise or counterclockwise, as a new array. */
+  function iconRotate(icon, clockwise) {
+    return iconMap(icon, clockwise ? (x, y) => [y, 15 - x] : (x, y) => [15 - y, x]);
+  }
+  /*
+   * Where a drawing lies along one axis, given which of the 16 columns (or rows) hold pixels. The axis is
+   * a ring, since iconShift wraps: a drawing shifted over the edge is one piece. It starts after the
+   * longest run of empty columns; of equal runs the first start wins, so a drawing that does not wrap is
+   * measured as usual. Returns { start, width }, or null without pixels.
+   */
+  function iconSpan(used) {
+    if (!used.some(Boolean)) return null;
+    let gap = -1, start = 0;
+    for (let s = 0; s < 16; s++) {
+      if (!used[s] || used[(s + 15) % 16]) continue;
+      let g = 0;
+      while (!used[(s + 15 - g) % 16]) g++;
+      if (g > gap) { gap = g; start = s; }
+    }
+    return gap < 0 ? { start: 0, width: 16 } : { start, width: 16 - gap };
+  }
+  /*
+   * The drawn pixels moved to the middle (for an odd gap the extra pixel goes right / down), as a new array.
+   * A drawing that was shifted over an edge is joined again.
+   */
+  function iconCenter(icon) {
+    const cols = new Array(16).fill(false), rows = new Array(16).fill(false);
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) if (iconGet(icon, x, y)) { cols[x] = true; rows[y] = true; }
+    const sx = iconSpan(cols), sy = iconSpan(rows);
+    if (!sx) return icon.slice();
+    return iconShift(icon, ((16 - sx.width) >> 1) - sx.start, ((16 - sy.width) >> 1) - sy.start);
+  }
 
   /*
    * Navigation templates: Navigation pushes (type 6) stored relative to the page they sit on.
@@ -519,7 +580,7 @@
     noteName, getAction, typeTable, typeLabel, isCC, isCC14, ccKey, ccOf,
     pageChannel, setPageChannel, effectiveChannel,
     actionFields, actionSummary, collectCCUses, distinctOwners, rangesText,
-    orderIndices, distributeCC, colorCss, deepClone, iconGet, iconSet, validateScene,
+    orderIndices, distributeCC, colorCss, deepClone, iconGet, iconSet, iconShift, iconFlip, iconRotate, iconCenter, validateScene,
     NAV_DEFAULT, NAV_COLS, navStep, navTarget, navStepLabel, navTemplateText, navFromPage, applyNav, cleanNavTemplates,
     pagesToEntry, checkPageEntry, insertPages,
   };
